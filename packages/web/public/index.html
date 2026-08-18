@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Floor — what is actually in your fund</title>
+<meta name="description" content="Compare a fund's holdings against a benchmark index. Runs entirely in your browser; nothing is uploaded.">
+<meta name="color-scheme" content="dark">
+<!-- Relative paths throughout, so this works opened from a file:// path and
+     served from a project-page subpath without a rebuild (SF-19). -->
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <h1 class="wordmark">Second <span class="floor">Floor</span></h1>
+    <p class="standfirst">What is actually in your fund, next to the index it is measured against.</p>
+    <p id="nav"></p>
+  </header>
+
+  <main id="app">
+    <noscript>
+      <p>This page does its arithmetic in your browser, so it needs JavaScript switched on.
+      That is also why nothing you open here is ever uploaded: there is no server to upload it to.</p>
+    </noscript>
+  </main>
+
+  <footer>
+    <p>Second Floor reads a holdings file in your browser and compares it against a benchmark
+    index. It does not give advice, rank funds, or say what to hold. Nothing is uploaded, nothing
+    is stored, and no request leaves this page once it has loaded.</p>
+    <p>A companion to First Floor. Code under MIT; the written explanations under CC BY 4.0.</p>
+  </footer>
+</div>
+<!-- Classic script with defer, not type="module": browsers refuse module
+     scripts loaded from a file:// path, and opening this page from a folder
+     has to work (SF-19). -->
+<script src="main.js" defer></script>
+</body>
+</html>

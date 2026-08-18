@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MIT
+#
+# Build and publish the static site to GitHub Pages (SF-19).
+#
+# There are no secrets here, and there is nowhere for one to go. The site is
+# static and runs entirely in the reader's browser (SF-03), so anything this
+# workflow could inject into the bundle would be published along with it. A
+# repository secret protects the repository, not the artifact.
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time. Never cancel one in flight: a half-published site is
+# worse than a slightly stale one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+
+      - run: npm ci
+
+      # Every gate from AGENTS.md §6 that can run without a browser. The build
+      # is not published unless all of them pass.
+      - name: Vendored modules are still verbatim (SF-17)
+        run: npm run check:vendored
+
+      - name: Generated modules are not stale
+        run: |
+          npm run check:benchmarks
+          node scripts/generate-mappings.mjs --check
+
+      - name: Typecheck
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Build the site
+        run: npm run build --workspace @second-floor/web
+
+      # INV-6, checked on the artifact that actually ships rather than on the
+      # sources it was built from.
+      - name: No network call after load
+        run: |
+          cd packages/web/dist
+          if grep -oE 'url\([^)]*\)' styles.css | grep -qv '^url(data:'; then
+            echo "::error::the stylesheet references something that is not a data: URI (SF-18)"
+            exit 1
+          fi
+          if grep -qE 'https?://' styles.css main.js; then
+            echo "::error::the bundle references an external origin (INV-6)"
+            exit 1
+          fi
+          if grep -qE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon' main.js; then
+            echo "::error::the bundle contains a network primitive (INV-6)"
+            exit 1
+          fi
+          echo "no external references in the built site"
+
+      - name: No secret in the artifact
+        run: |
+          cd packages/web/dist
+          if grep -rniE 'api[_-]?key|secret[_-]?key|bearer |authorization:' .; then
+            echo "::error::something that looks like a credential is in the built site (SF-03)"
+            exit 1
+          fi
+          echo "no credentials in the built site"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: packages/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -28,6 +28,7 @@ export const VENDORED = {
   'packages/core/src/sum.ts': 'packages/core/src/pricing/sum.ts',
   'packages/web/src/dom.ts': 'packages/web/src/dom.ts',
   'packages/copy/src/lint.ts': 'packages/copy/src/lint.ts',
+  'packages/web/test/dom-shim.ts': 'packages/web/test/dom-shim.ts',
 };
 
 const MARKER = '// ---- vendored body below; do not edit (SF-17) ----';
