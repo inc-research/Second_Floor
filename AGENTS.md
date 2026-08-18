@@ -67,7 +67,15 @@ opposite claims.
 
 **INV-3 · Every row of every input file is accounted for.**
 Each row is compared, or counted and disclosed with a stated reason (SF-09). The count of rows in
-must equal compared + excluded + unreadable, and that identity is a test, not a hope.
+must equal compared + excluded + unreadable + ignored, and that identity is a test, not a hope
+(`rowsBalance` in `core/src/holdings.ts`).
+
+The fourth bucket is not padding. *Excluded* means the fund holds it and it is not a share — an
+option, cash, a future — and its weight belongs in the "what else is in here" disclosure.
+*Ignored* means the row is not a holding at all: issuer exports end with footers, and the JPMorgan
+file closes with `Holdings are subject to change.` and a paragraph of brand boilerplate, both of
+which land in the ticker column. Folding those into the excluded ledger would assert that the fund
+holds a legal disclaimer.
 
 **INV-4 · The join key is the canonical ticker and nothing else.**
 §5.1. Not the name, not the CUSIP, not a fuzzy match. If a ticker is missing from a row, the row is
@@ -350,7 +358,7 @@ Observed vocabularies, which the shipped mappings must cover:
 `REIT` is equity. `CURRENCIES` and `Futures` are not.
 
 **When there is no asset-class column, classify from the identifier's shape.** `xt_holdings.csv` has
-4,762 rows across 175 accounts and no type column at all. Reject:
+4,761 rows across 179 accounts and no type column at all. Reject:
 
 - OCC-style contracts — `2VOO  280331C00645350`, `2SPX  280331P…`. Use the vendored
   `optionNames.ts` to recognise them; that is its only job here.
@@ -493,7 +501,7 @@ Specifically: `IVVB_holdings.csv` yields exactly one equity row (`IVV` at `100.3
 options, futures, money market and cash-collateral rows with reasons. `TEND_holdings.csv` likewise.
 Both JPMorgan files yield their common-stock and REIT rows and exclude `EQUITY CALL OPTION` and
 `EQUITY PUT OPTION` — the §5.3 ordering trap. `xt_holdings.csv` splits on its `Account` column into
-175 funds, and one selected account reads correctly with OCC contracts, TRS lines, CUSIP-only rows
+179 funds, and one selected account reads correctly with OCC contracts, TRS lines, CUSIP-only rows
 and `Cash&Other` all excluded by shape. `100 HK` survives as equity. INV-3's row identity holds on
 every file.
 

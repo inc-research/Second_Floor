@@ -32,7 +32,26 @@ export function canonicalTicker(raw: string): string {
   return raw.trim().toUpperCase().replaceAll('-', '.').replaceAll('/', '.');
 }
 
-/** Whether a canonicalised ticker is usable as a join key at all. */
+/**
+ * The longest thing that can still be a symbol.
+ *
+ * US listed symbols run to five characters. The longest legitimate values seen
+ * in any fixture here are foreign listings carrying an exchange code —
+ * `285A JP`, `22UA GR`, seven characters with one space — and nine-character
+ * CUSIPs standing in where an issuer had no symbol. Twelve leaves room and
+ * still excludes prose.
+ */
+const MAX_TICKER_LENGTH = 12;
+
+/**
+ * Whether a canonicalised ticker is usable as a join key at all.
+ *
+ * The length and space limits are not fussiness. Issuer exports end with footer
+ * rows whose first cell is a sentence — the JPMorgan file closes with
+ * `Holdings are subject to change.` and a paragraph of brand boilerplate — and
+ * that cell lands in the ticker column. Without a limit it is "usable", and a
+ * legal disclaimer becomes a holding the benchmark is missing.
+ */
 export function isUsableTicker(canonical: string): boolean {
   if (canonical === '') return false;
   // A cell holding a placeholder is not a ticker. Issuer exports use these for
@@ -40,6 +59,10 @@ export function isUsableTicker(canonical: string): boolean {
   if (canonical === '-' || canonical === '--' || canonical === 'N/A' || canonical === 'NA') {
     return false;
   }
+  if (canonical.length > MAX_TICKER_LENGTH) return false;
+  // One space separates a foreign listing from its exchange code. Two is prose,
+  // or an option description like `IVV US FLEX`.
+  if ((canonical.match(/ /g) ?? []).length > 1) return false;
   // Must contain at least one letter. A bare number is a row index or a CUSIP
   // fragment, not a symbol.
   return /[A-Z]/.test(canonical);

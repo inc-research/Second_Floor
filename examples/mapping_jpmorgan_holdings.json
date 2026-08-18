@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.1.0",
+  "name": "JPMorgan ETF holdings export",
+  "header_row": 7,
+  "match": {
+    "headers": ["Ticker", "Security Description", "Security Type", "Method", "Shares/Par", "Market Value (USD)", "Sector", "% of Net Assets"],
+    "preamble": ["Holdings", "As of Date:"]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Security Description",
+    "weight": "% of Net Assets",
+    "asset_class": "Security Type",
+    "market_value": "Market Value (USD)"
+  },
+  "weight_unit": "percent",
+  "option_markers": ["option", "warrant", "swaption"],
+  "cash_markers": ["money market", "cash"],
+  "equity_markers": ["common stock", "reit", "stock", "equity", "adr", "ordinary"]
+}

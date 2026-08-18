@@ -128,7 +128,15 @@ export type ExclusionReason =
   | 'bond'
   | 'no_ticker'
   | 'no_weight'
-  | 'other_non_equity';
+  | 'other_non_equity'
+  /**
+   * Not a holding at all — a footer, a disclaimer, a blank spacer. Issuer
+   * exports end with them: the JPMorgan file closes with "Holdings are subject
+   * to change." and a paragraph of brand boilerplate. Distinguished from an
+   * excluded holding because it is not a position the fund took, and counting
+   * it as one would overstate what the fund holds outside the comparison.
+   */
+  | 'not_a_holding';
 
 /** INV-3: every row is compared, or counted and disclosed with a reason. */
 export interface ExcludedRow {

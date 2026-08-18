@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "name": "Multi-fund daily holdings export",
+  "header_row": 0,
+  "account_column": "Account",
+  "match": {
+    "headers": ["Date", "Account", "StockTicker", "CUSIP", "SecurityName", "Shares", "Price", "MarketValue", "Weightings", "NetAssets"]
+  },
+  "columns": {
+    "ticker": "StockTicker",
+    "name": "SecurityName",
+    "weight": "Weightings",
+    "market_value": "MarketValue"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": ["cash", "money market", "mmda", "cash&other", "cash & other"]
+}
