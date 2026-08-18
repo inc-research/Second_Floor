@@ -642,6 +642,25 @@ repository ships invented files that reproduce the same shapes — the same prea
 asset-class vocabularies, the same identifier oddities — without carrying claims about real products.
 They exercise the same code paths.
 
+The rule this has to satisfy: **a fresh clone runs the whole suite with nothing skipped.** The
+reference tree is gitignored, so any test that can only run beside it is a test that does not run
+for anyone else, and a suite that quietly shrinks by half on someone else's machine is worse than a
+smaller suite that is honest about its size. Check it with
+`git ls-files -z | xargs -0 tar cf - | tar xf - -C /tmp/clone` and run the gates there.
+
+The five fixtures and what each is for:
+
+| Fixture | Covers |
+|---|---|
+| `ishares_style_q1.csv` / `_q2.csv` | The same invented fund a quarter apart — one holding sold, one bought, two trimmed, two untouched. Drives the questions 5–7 round trip. The untouched pair is the point: their share still moves, because the fund shrank around them. |
+| `jpmorgan_style.csv` | The `EQUITY CALL OPTION` ordering trap, a REIT that is equity, a `CURRENCIES` row that is not, and two footer rows that are not holdings. |
+| `multi_fund_style.csv` | Two accounts in one file, and shape classification with no asset-class column: OCC contracts, a `TRS` swap, a CUSIP-keyed bill, `Cash&Other`, a short position, and a foreign listing that must survive. |
+| `fund_of_fund_style.csv` | SF-10's look-through case — one holding, at 100.36%, and it is another fund. |
+
+Note that `jpmorgan_style.csv` deliberately holds one invented off-index name. Without it every
+holding is an index member, the "what does this fund own that the index does not" section correctly
+renders empty, and the view test covering all four tables has nothing to find.
+
 **Still needed (SF-O-02):** all five current fixtures are buffered or managed-floor funds, which is
 the format class Second Floor is *least* about (SF-02). Plain index and sector ETF holdings files —
 Vanguard, State Street, Schwab, Invesco — are the actual target and are not yet in hand. Expect the

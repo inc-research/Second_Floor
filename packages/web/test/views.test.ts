@@ -9,13 +9,14 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { installDom, type FakeElement } from './dom-shim.ts';
 
-const FIXTURES = join(import.meta.dirname, '../../../export_fund_profiler/template_input_csv_set');
-const haveFixtures = existsSync(FIXTURES);
+// The synthetic look-alikes (FF D-31, §9), not the reference tree — so a fresh
+// clone runs the whole suite rather than skipping the half that matters.
+const FIXTURES = join(import.meta.dirname, '../../../fixtures');
 
 /**
  * The views import `../dom.ts`, which touches `document` at call time rather
@@ -79,10 +80,10 @@ test('the guide explains percentage points before any table uses them', async ()
   });
 });
 
-describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree absent' }, () => {
+describe('rendering reports', () => {
   test('a full report renders all seven headings and every table', async () => {
     const state = await buildState(
-      'JPMorgan-Hedged-Equity-Laddered-Overlay-ETF-ETF-Shares-Holdings-08-14-2026.xlsx - Holdings.csv',
+      'jpmorgan_style.csv',
       'JPMorgan ETF holdings export',
     );
     await withDom(async () => {
@@ -112,7 +113,7 @@ describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree 
 
   test('every figure is accompanied by what would change it (INV-1)', async () => {
     const state = await buildState(
-      'JPMorgan-Hedged-Equity-Laddered-Overlay-ETF-ETF-Shares-Holdings-08-14-2026.xlsx - Holdings.csv',
+      'jpmorgan_style.csv',
       'JPMorgan ETF holdings export',
     );
     await withDom(async () => {
@@ -132,7 +133,7 @@ describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree 
 
   test('a colour-coded cell always carries a sign as well (SF-21)', async () => {
     const state = await buildState(
-      'JPMorgan-Hedged-Equity-Laddered-Overlay-ETF-ETF-Shares-Holdings-08-14-2026.xlsx - Holdings.csv',
+      'jpmorgan_style.csv',
       'JPMorgan ETF holdings export',
     );
     await withDom(async () => {
@@ -154,10 +155,10 @@ describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree 
   });
 
   test('the one-holding fund renders, and says the page does not look through', async () => {
-    // SF-10, the case that makes the rule concrete: IVVB's whole equity sleeve
-    // is one S&P 500 ETF, so the honest comparison is also a useless one unless
-    // the page says why.
-    const state = await buildState('IVVB_holdings.csv', 'iShares fund holdings export');
+    // SF-10, the case that makes the rule concrete: this fund's whole equity
+    // sleeve is one index ETF, so the honest comparison is also a useless one
+    // unless the page says why.
+    const state = await buildState('fund_of_fund_style.csv', 'iShares fund holdings export');
     await withDom(async () => {
       const { reportView } = await import('../src/views/report.ts');
       const node = reportView(state, {
@@ -170,12 +171,12 @@ describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree 
   });
 
   test('the mapper shows what was read and states its evidence', async () => {
-    const state = await buildState('IVVB_holdings.csv', 'iShares fund holdings export');
+    const state = await buildState('ishares_style_q1.csv', 'iShares fund holdings export');
     const { recogniseFormat, SHIPPED_MAPPINGS } = await import('@second-floor/core');
     state.recognitions = recogniseFormat(
-      readFileSync(join(FIXTURES, 'IVVB_holdings.csv'), 'utf8'),
+      readFileSync(join(FIXTURES, 'ishares_style_q1.csv'), 'utf8'),
       SHIPPED_MAPPINGS,
-      'IVVB_holdings.csv',
+      'ishares_style_q1.csv',
     );
     await withDom(async () => {
       const { mapperView } = await import('../src/views/mapper.ts');
@@ -194,14 +195,14 @@ describe('rendering real reports', { skip: haveFixtures ? false : 'fixture tree 
   });
 
   test('a multi-fund file offers the fund picker', async () => {
-    const state = await buildState('xt_holdings.csv', 'Multi-fund daily holdings export', 'sp500');
+    const state = await buildState('multi_fund_style.csv', 'Multi-fund daily holdings export', 'sp500');
     await withDom(async () => {
       const { mapperView } = await import('../src/views/mapper.ts');
       const node = mapperView(state, {
         onMappingChange: () => {}, onAccountChange: () => {}, onBenchmarkChange: () => {},
         onAsOfChange: () => {}, onLabelChange: () => {}, onCompare: () => {}, onBack: () => {},
       }) as unknown as FakeElement;
-      assert.ok(text(node).includes('This file holds 179 of them'));
+      assert.ok(text(node).includes('This file holds 2 of them'));
       // Mapping, fund, benchmark, date, label.
       assert.ok(node.findAll('select').length >= 3);
     });

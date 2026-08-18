@@ -1,0 +1,19 @@
+,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,
+Holdings,Invented Hedged Equity ETF - 00000X000,,,,,,As of Date: 06/30/2026,,,,,,,,,
+,,,,,,,,,,,,,,,,
+Ticker,Security Description,Security Type,Method,Shares/Par,Market Value (USD),Country,Currency,Sector,Industry,Coupon,Maturity Date,Effective Date,Contract Size,Strike Price,% of Market Value,% of Net Assets
+AAPL,APPLE INC COMMON STOCK,DOMESTIC COMMON STOCK,Physical,100000,"$ 30,000,000.00",United States,USD,Information Technology,Computers & Peripherals,0.00,,,,$ 0.00,30.00%,30.00%
+MSFT,MICROSOFT CORP COMMON,DOMESTIC COMMON STOCK,Physical,50000,"$ 25,000,000.00",United States,USD,Information Technology,Software,0.00,,,,$ 0.00,25.00%,25.00%
+BRK/B,BERKSHIRE HATHAWAY INC-CL B,DOMESTIC COMMON STOCK,Physical,40000,"$ 20,000,000.00",United States,USD,Financials,Insurance,0.00,,,,$ 0.00,20.00%,20.00%
+VTR,VENTAS INC REIT,REIT,Physical,60000,"$ 12,000,000.00",United States,USD,Real Estate,Health Care REITs,0.00,,,,$ 0.00,12.00%,12.00%
+ZZINV,INVENTED SMALL CAP INC COMMON STOCK,DOMESTIC COMMON STOCK,Physical,25000,"$ 5,000,000.00",United States,USD,Industrials,Machinery,0.00,,,,$ 0.00,5.00%,5.00%
+SPX,SPX PUT USD 09/30/2026,EQUITY PUT OPTION,Physical,400,"$ 1,100,000.00",United States,USD,,,0.00,,,100,"$ 5,100.00",1.10%,1.10%
+SPX,SPX CALL USD 09/30/2026,EQUITY CALL OPTION,Physical,-400,"$ -350,000.00",United States,USD,,,0.00,,,100,"$ 6,400.00",-0.35%,-0.35%
+JPMPM,INVENTED PRIME MONEY MARKET,MONEY MARKET,Physical,2000000,"$ 2,000,000.00",United States,USD,,,0.00,,,,$ 0.00,2.00%,2.00%
+CASH,CASH,CURRENCIES,Physical,50000,"$ 50,000.00",United States,USD,,,0.00,,,,$ 0.00,0.05%,0.05%
+Holdings are subject to change.,,,,,,,,,,,,,,,,
+"Invented Asset Management is not a real firm, and this file describes no real product.",,,,,,,,,,,,,

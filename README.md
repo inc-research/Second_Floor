@@ -45,7 +45,7 @@ Instructions for *using* the app are in the app, at the moment they are needed, 
 ```
 npm install
 npm run build            # typecheck every package
-npm test                 # 97 tests
+npm test                 # 106 tests
 npm run build --workspace @second-floor/web
 npm run serve --workspace @second-floor/web
 ```

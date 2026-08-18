@@ -1,0 +1,20 @@
+Invented Large Cap Buffer ETF
+Fund Holdings as of,"Mar 31, 2026"
+Inception Date,"Jan 02, 2024"
+Shares Outstanding,"1,000,000.00"
+Stock,"-"
+Bond,"-"
+Cash,"-"
+Other,"-"
+
+Ticker,Name,Type,Sector,Asset Class,Market Value,Weight (%),Notional Value,Shares,Price,Location,Exchange,Currency
+"AAPL","APPLE INC","EQUITY","Information Technology","Equity","30,000,000.00","30.00","30,000,000.00","100,000.00","300.00","United States","NASDAQ","USD"
+"MSFT","MICROSOFT CORP","EQUITY","Information Technology","Equity","25,000,000.00","25.00","25,000,000.00","50,000.00","500.00","United States","NASDAQ","USD"
+"BRK/B","BERKSHIRE HATHAWAY INC CLASS B","EQUITY","Financials","Equity","20,000,000.00","20.00","20,000,000.00","40,000.00","500.00","United States","NYSE","USD"
+"XOM","EXXON MOBIL CORP","EQUITY","Energy","Equity","15,000,000.00","15.00","15,000,000.00","90,000.00","166.67","United States","NYSE","USD"
+"ZZTOP","INVENTED HOLDINGS INC","EQUITY","Industrials","Equity","8,000,000.00","8.00","8,000,000.00","80,000.00","100.00","United States","NYSE","USD"
+"IVV US FLEX","JUN26 IVV US P @ 500.00","OPTION","Cash and/or Derivatives","Other Derivatives","1,200,000.00","1.20","-20,000,000.00","400.00","30.00","United States","FLEX","USD"
+"IVV US FLEX","JUN26 IVV US C @ 620.00","OPTION","Cash and/or Derivatives","Other Derivatives","-400,000.00","-0.40","-18,000,000.00","-400.00","10.00","United States","FLEX","USD"
+"XTSLA","INVENTED CSH FND TREASURY","FUND","Cash and/or Derivatives","Money Market","900,000.00","0.90","900,000.00","900,000.00","1.00","United States","-","USD"
+"BPSFT","CASH COLLATERAL BPSFT USD","CASH","Cash and/or Derivatives","Cash Collateral and Margins","300,000.00","0.30","300,000.00","300,000.00","100.00","United States","-","USD"
+"ESM6","INVENTED INDEX FUTURE JUN26","FUTURE","Cash and/or Derivatives","Futures","0.00","0.00","5,000,000.00","20.00","0.00","United States","CME","USD"

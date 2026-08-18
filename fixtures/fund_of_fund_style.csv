@@ -1,0 +1,15 @@
+Invented Buffered Index ETF
+Fund Holdings as of,"Jun 30, 2026"
+Inception Date,"Jan 02, 2024"
+Shares Outstanding,"500,000.00"
+Stock,"-"
+Bond,"-"
+Cash,"-"
+Other,"-"
+
+Ticker,Name,Type,Sector,Asset Class,Market Value,Weight (%),Notional Value,Shares,Price,Location,Exchange,Currency
+"IVV","INVENTED CORE INDEX ETF TRUST","EQUITY","Financials","Equity","100,360,000.00","100.36","100,360,000.00","128,400.00","781.62","United States","NYSE Arca","USD"
+"IVV US FLEX","SEP26 IVV US P @ 700.00","OPTION","Cash and/or Derivatives","Other Derivatives","310,000.00","0.31","-6,200,000.00","572.00","5.42","United States","FLEX","USD"
+"IVV US FLEX","SEP26 IVV US C @ 830.00","OPTION","Cash and/or Derivatives","Other Derivatives","-120,000.00","-0.12","-3,600,000.00","-572.00","2.10","United States","FLEX","USD"
+"XTSLA","INVENTED CSH FND TREASURY","FUND","Cash and/or Derivatives","Money Market","500,000.00","0.50","500,000.00","500,000.00","1.00","United States","-","USD"
+"BPSFT","CASH COLLATERAL BPSFT USD","CASH","Cash and/or Derivatives","Cash Collateral and Margins","76,000.00","0.08","76,000.00","76,000.00","100.00","United States","-","USD"
