@@ -1,0 +1,107 @@
+
+
+| \# | Company | Symbol | Weight | Price | Chg | % Chg |
+| ----- | ----- | ----- | ----- | ----- | ----: | ----: |
+| 1 | [Nvidia Corp](https://www.slickcharts.com/symbol/NVDA) | [NVDA](https://www.slickcharts.com/symbol/NVDA) | 12.82% | 219.21 | \-5.80 | \-2.58% |
+| 2 | [Apple Inc.](https://www.slickcharts.com/symbol/AAPL) | [AAPL](https://www.slickcharts.com/symbol/AAPL) | 10.92% | 309.97 | 4.38 | 1.43% |
+| 3 | [Microsoft Corp](https://www.slickcharts.com/symbol/MSFT) | [MSFT](https://www.slickcharts.com/symbol/MSFT) | 8.67% | 483.52 | 3.17 | 0.66% |
+| 4 | [Amazon.Com Inc](https://www.slickcharts.com/symbol/AMZN) | [AMZN](https://www.slickcharts.com/symbol/AMZN) | 6.77% | 260.11 | \-1.20 | \-0.46% |
+| 5 | [Alphabet Inc. Class A Common Stock](https://www.slickcharts.com/symbol/GOOGL) | [GOOGL](https://www.slickcharts.com/symbol/GOOGL) | 5.24% | 344.30 | 0.30 | 0.09% |
+| 6 | [Alphabet Inc. Class C Capital Stock](https://www.slickcharts.com/symbol/GOOG) | [GOOG](https://www.slickcharts.com/symbol/GOOG) | 4.90% | 342.05 | 0.60 | 0.17% |
+| 7 | [Space Exploration Technologies Corp. Class A Common Stock](https://www.slickcharts.com/symbol/SPCX) | [SPCX](https://www.slickcharts.com/symbol/SPCX) | 4.56% | 143.25 | \-2.98 | \-2.04% |
+| 8 | [Broadcom Inc. Common Stock](https://www.slickcharts.com/symbol/AVGO) | [AVGO](https://www.slickcharts.com/symbol/AVGO) | 4.35% | 378.52 | \-13.91 | \-3.55% |
+| 9 | [Meta Platforms, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/META) | [META](https://www.slickcharts.com/symbol/META) | 3.35% | 544.46 | \-24.51 | \-4.31% |
+| 10 | [Tesla, Inc. Common Stock](https://www.slickcharts.com/symbol/TSLA) | [TSLA](https://www.slickcharts.com/symbol/TSLA) | 3.21% | 337.05 | \-2.25 | \-0.66% |
+| 11 | [Micron Technology, Inc.](https://www.slickcharts.com/symbol/MU) | [MU](https://www.slickcharts.com/symbol/MU) | 2.55% | 935.45 | \-76.30 | \-7.54% |
+| 12 | [Walmart Inc. Common Stock](https://www.slickcharts.com/symbol/WMT) | [WMT](https://www.slickcharts.com/symbol/WMT) | 2.22% | 115.64 | 1.31 | 1.14% |
+| 13 | [Advanced Micro Devices](https://www.slickcharts.com/symbol/AMD) | [AMD](https://www.slickcharts.com/symbol/AMD) | 1.90% | 481.58 | \-24.42 | \-4.83% |
+| 14 | [ASML Holding NV](https://www.slickcharts.com/symbol/ASML) | [ASML](https://www.slickcharts.com/symbol/ASML) | 1.66% | 1794.73 | \-88.39 | \-4.69% |
+| 15 | [Intel Corp](https://www.slickcharts.com/symbol/INTC) | [INTC](https://www.slickcharts.com/symbol/INTC) | 1.22% | 95.97 | \-7.52 | \-7.27% |
+| 16 | [Cisco Systems, Inc. Common Stock (DE)](https://www.slickcharts.com/symbol/CSCO) | [CSCO](https://www.slickcharts.com/symbol/CSCO) | 1.06% | 111.60 | \-1.30 | \-1.15% |
+| 17 | [Costco Wholesale Corp](https://www.slickcharts.com/symbol/COST) | [COST](https://www.slickcharts.com/symbol/COST) | 1.03% | 962.67 | 9.17 | 0.96% |
+| 18 | [Palantir Technologies Inc. Class A Common Stock](https://www.slickcharts.com/symbol/PLTR) | [PLTR](https://www.slickcharts.com/symbol/PLTR) | 1.00% | 172.08 | \-0.47 | \-0.27% |
+| 19 | [Lam Research Corp](https://www.slickcharts.com/symbol/LRCX) | [LRCX](https://www.slickcharts.com/symbol/LRCX) | 0.98% | 324.55 | \-19.29 | \-5.61% |
+| 20 | [Applied Materials Inc](https://www.slickcharts.com/symbol/AMAT) | [AMAT](https://www.slickcharts.com/symbol/AMAT) | 0.98% | 509.52 | \-25.79 | \-4.82% |
+| 21 | [NetFlix Inc](https://www.slickcharts.com/symbol/NFLX) | [NFLX](https://www.slickcharts.com/symbol/NFLX) | 0.79% | 78.31 | 2.29 | 3.01% |
+| 22 | [Palo Alto Networks, Inc. Common Stock](https://www.slickcharts.com/symbol/PANW) | [PANW](https://www.slickcharts.com/symbol/PANW) | 0.74% | 374.94 | \-0.82 | \-0.22% |
+| 23 | [Arm Holdings plc American Depositary Shares](https://www.slickcharts.com/symbol/ARM) | [ARM](https://www.slickcharts.com/symbol/ARM) | 0.65% | 253.79 | \-17.64 | \-6.50% |
+| 24 | [KLA Corporation Common Stock](https://www.slickcharts.com/symbol/KLAC) | [KLAC](https://www.slickcharts.com/symbol/KLAC) | 0.61% | 194.16 | \-11.60 | \-5.64% |
+| 25 | [Texas Instruments Incorporated](https://www.slickcharts.com/symbol/TXN) | [TXN](https://www.slickcharts.com/symbol/TXN) | 0.60% | 271.32 | \-11.59 | \-4.10% |
+| 26 | [Sandisk Corporation Common Stock](https://www.slickcharts.com/symbol/SNDK) | [SNDK](https://www.slickcharts.com/symbol/SNDK) | 0.57% | 1621.98 | \-164.87 | \-9.23% |
+| 27 | [Amgen Inc](https://www.slickcharts.com/symbol/AMGN) | [AMGN](https://www.slickcharts.com/symbol/AMGN) | 0.56% | 426.20 | 6.82 | 1.63% |
+| 28 | [Linde plc Ordinary Share](https://www.slickcharts.com/symbol/LIN) | [LIN](https://www.slickcharts.com/symbol/LIN) | 0.53% | 479.14 | 4.81 | 1.01% |
+| 29 | [CrowdStrike Holdings, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/CRWD) | [CRWD](https://www.slickcharts.com/symbol/CRWD) | 0.53% | 213.61 | \-0.29 | \-0.13% |
+| 30 | [Seagate Technology Holdings PLC Ordinary Shares (Ireland)](https://www.slickcharts.com/symbol/STX) | [STX](https://www.slickcharts.com/symbol/STX) | 0.49% | 902.86 | \-91.93 | \-9.24% |
+| 31 | [T-Mobile US, Inc.](https://www.slickcharts.com/symbol/TMUS) | [TMUS](https://www.slickcharts.com/symbol/TMUS) | 0.47% | 183.03 | 2.91 | 1.61% |
+| 32 | [Marvell Technology, Inc. Common Stock](https://www.slickcharts.com/symbol/MRVL) | [MRVL](https://www.slickcharts.com/symbol/MRVL) | 0.46% | 213.80 | \-20.53 | \-8.76% |
+| 33 | [PepsiCo, Inc.](https://www.slickcharts.com/symbol/PEP) | [PEP](https://www.slickcharts.com/symbol/PEP) | 0.46% | 140.38 | 2.14 | 1.55% |
+| 34 | [Shopify Inc. Class A subordinate voting shares](https://www.slickcharts.com/symbol/SHOP) | [SHOP](https://www.slickcharts.com/symbol/SHOP) | 0.46% | 147.26 | \-1.39 | \-0.94% |
+| 35 | [Analog Devices, Inc.](https://www.slickcharts.com/symbol/ADI) | [ADI](https://www.slickcharts.com/symbol/ADI) | 0.44% | 373.69 | \-16.59 | \-4.25% |
+| 36 | [Gilead Sciences Inc](https://www.slickcharts.com/symbol/GILD) | [GILD](https://www.slickcharts.com/symbol/GILD) | 0.43% | 143.18 | 4.26 | 3.07% |
+| 37 | [Western Digital Corp.](https://www.slickcharts.com/symbol/WDC) | [WDC](https://www.slickcharts.com/symbol/WDC) | 0.42% | 499.60 | \-36.41 | \-6.79% |
+| 38 | [Qualcomm Inc](https://www.slickcharts.com/symbol/QCOM) | [QCOM](https://www.slickcharts.com/symbol/QCOM) | 0.41% | 160.74 | \-1.44 | \-0.89% |
+| 39 | [Booking Holdings Inc. Common Stock](https://www.slickcharts.com/symbol/BKNG) | [BKNG](https://www.slickcharts.com/symbol/BKNG) | 0.38% | 210.65 | 5.89 | 2.88% |
+| 40 | [Intuitive Surgical Inc.](https://www.slickcharts.com/symbol/ISRG) | [ISRG](https://www.slickcharts.com/symbol/ISRG) | 0.34% | 394.96 | 4.63 | 1.19% |
+| 41 | [Vertex Pharmaceuticals Inc](https://www.slickcharts.com/symbol/VRTX) | [VRTX](https://www.slickcharts.com/symbol/VRTX) | 0.32% | 528.47 | 12.92 | 2.51% |
+| 42 | [PDD Holdings Inc. American Depositary Shares](https://www.slickcharts.com/symbol/PDD) | [PDD](https://www.slickcharts.com/symbol/PDD) | 0.30% | 87.45 | 0.51 | 0.59% |
+| 43 | [Starbucks Corp](https://www.slickcharts.com/symbol/SBUX) | [SBUX](https://www.slickcharts.com/symbol/SBUX) | 0.29% | 106.60 | \-1.32 | \-1.23% |
+| 44 | [Fortinet, Inc.](https://www.slickcharts.com/symbol/FTNT) | [FTNT](https://www.slickcharts.com/symbol/FTNT) | 0.28% | 158.44 | 2.59 | 1.66% |
+| 45 | [Airbnb, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/ABNB) | [ABNB](https://www.slickcharts.com/symbol/ABNB) | 0.27% | 184.31 | 5.02 | 2.80% |
+| 46 | [Automatic Data Processing](https://www.slickcharts.com/symbol/ADP) | [ADP](https://www.slickcharts.com/symbol/ADP) | 0.26% | 271.23 | 5.17 | 1.94% |
+| 47 | [Adobe Inc.](https://www.slickcharts.com/symbol/ADBE) | [ADBE](https://www.slickcharts.com/symbol/ADBE) | 0.25% | 265.45 | 11.41 | 4.49% |
+| 48 | [Applovin Corporation Class A Common Stock](https://www.slickcharts.com/symbol/APP) | [APP](https://www.slickcharts.com/symbol/APP) | 0.25% | 309.42 | \-2.56 | \-0.82% |
+| 49 | [Intuit Inc](https://www.slickcharts.com/symbol/INTU) | [INTU](https://www.slickcharts.com/symbol/INTU) | 0.23% | 352.52 | 16.92 | 5.04% |
+| 50 | [DoorDash, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/DASH) | [DASH](https://www.slickcharts.com/symbol/DASH) | 0.23% | 217.46 | 4.74 | 2.23% |
+| 51 | [Constellation Energy Corporation Common Stock](https://www.slickcharts.com/symbol/CEG) | [CEG](https://www.slickcharts.com/symbol/CEG) | 0.23% | 265.52 | \-12.68 | \-4.56% |
+| 52 | [Marriott International Class A Common Stock](https://www.slickcharts.com/symbol/MAR) | [MAR](https://www.slickcharts.com/symbol/MAR) | 0.23% | 358.35 | 1.78 | 0.50% |
+| 53 | [CSX Corporation](https://www.slickcharts.com/symbol/CSX) | [CSX](https://www.slickcharts.com/symbol/CSX) | 0.23% | 50.30 | \-0.27 | \-0.54% |
+| 54 | [Comcast Corp](https://www.slickcharts.com/symbol/CMCSA) | [CMCSA](https://www.slickcharts.com/symbol/CMCSA) | 0.22% | 26.20 | 0.63 | 2.44% |
+| 55 | [Monster Beverage Corporation](https://www.slickcharts.com/symbol/MNST) | [MNST](https://www.slickcharts.com/symbol/MNST) | 0.22% | 47.27 | 1.75 | 3.85% |
+| 56 | [Mercado Libre, Inc](https://www.slickcharts.com/symbol/MELI) | [MELI](https://www.slickcharts.com/symbol/MELI) | 0.22% | 1794.46 | 6.89 | 0.39% |
+| 57 | [Datadog, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/DDOG) | [DDOG](https://www.slickcharts.com/symbol/DDOG) | 0.22% | 249.39 | 2.07 | 0.84% |
+| 58 | [Cadence Design Systems](https://www.slickcharts.com/symbol/CDNS) | [CDNS](https://www.slickcharts.com/symbol/CDNS) | 0.21% | 318.82 | \-4.65 | \-1.44% |
+| 59 | [Regeneron Pharmaceuticals Inc](https://www.slickcharts.com/symbol/REGN) | [REGN](https://www.slickcharts.com/symbol/REGN) | 0.20% | 814.28 | 8.35 | 1.04% |
+| 60 | [Mondelez International, Inc. Class A](https://www.slickcharts.com/symbol/MDLZ) | [MDLZ](https://www.slickcharts.com/symbol/MDLZ) | 0.19% | 62.91 | 0.73 | 1.17% |
+| 61 | [Cintas Corp](https://www.slickcharts.com/symbol/CTAS) | [CTAS](https://www.slickcharts.com/symbol/CTAS) | 0.19% | 200.07 | 2.25 | 1.14% |
+| 62 | [Synopsys Inc](https://www.slickcharts.com/symbol/SNPS) | [SNPS](https://www.slickcharts.com/symbol/SNPS) | 0.19% | 407.04 | \-6.18 | \-1.49% |
+| 63 | [Lumentum Holdings Inc. Common Stock](https://www.slickcharts.com/symbol/LITE) | [LITE](https://www.slickcharts.com/symbol/LITE) | 0.19% | 868.59 | \-100.31 | \-10.35% |
+| 64 | [Ross Stores Inc](https://www.slickcharts.com/symbol/ROST) | [ROST](https://www.slickcharts.com/symbol/ROST) | 0.18% | 237.78 | 2.50 | 1.06% |
+| 65 | [O'Reilly Automotive, Inc.](https://www.slickcharts.com/symbol/ORLY) | [ORLY](https://www.slickcharts.com/symbol/ORLY) | 0.18% | 91.39 | 1.16 | 1.29% |
+| 66 | [Honeywell International, Inc.](https://www.slickcharts.com/symbol/HON) | [HON](https://www.slickcharts.com/symbol/HON) | 0.17% | 227.80 | \-1.65 | \-0.72% |
+| 67 | [Warner Bros. Discovery, Inc. Series A Common Stock](https://www.slickcharts.com/symbol/WBD) | [WBD](https://www.slickcharts.com/symbol/WBD) | 0.17% | 28.43 | 0.50 | 1.77% |
+| 68 | [American Electric Power Company, Inc.](https://www.slickcharts.com/symbol/AEP) | [AEP](https://www.slickcharts.com/symbol/AEP) | 0.17% | 126.47 | \-0.06 | \-0.05% |
+| 69 | [Paccar Inc](https://www.slickcharts.com/symbol/PCAR) | [PCAR](https://www.slickcharts.com/symbol/PCAR) | 0.16% | 128.70 | \-2.14 | \-1.64% |
+| 70 | [Nebius Group N.V. Class A Ordinary Shares](https://www.slickcharts.com/symbol/NBIS) | [NBIS](https://www.slickcharts.com/symbol/NBIS) | 0.16% | 247.51 | \-21.34 | \-7.94% |
+| 71 | [Monolithic Power Systems, Inc.](https://www.slickcharts.com/symbol/MPWR) | [MPWR](https://www.slickcharts.com/symbol/MPWR) | 0.16% | 1327.18 | \-88.81 | \-6.27% |
+| 72 | [Baker Hughes Company](https://www.slickcharts.com/symbol/BKR) | [BKR](https://www.slickcharts.com/symbol/BKR) | 0.15% | 64.62 | \-0.28 | \-0.43% |
+| 73 | [Teradyne, Inc. Common Stock](https://www.slickcharts.com/symbol/TER) | [TER](https://www.slickcharts.com/symbol/TER) | 0.15% | 400.86 | \-42.28 | \-9.54% |
+| 74 | [Fastenal Co](https://www.slickcharts.com/symbol/FAST) | [FAST](https://www.slickcharts.com/symbol/FAST) | 0.14% | 51.42 | 0.19 | 0.37% |
+| 75 | [Diamondback Energy, Inc.](https://www.slickcharts.com/symbol/FANG) | [FANG](https://www.slickcharts.com/symbol/FANG) | 0.14% | 209.96 | 3.67 | 1.78% |
+| 76 | [NXP Semiconductors N.V.](https://www.slickcharts.com/symbol/NXPI) | [NXPI](https://www.slickcharts.com/symbol/NXPI) | 0.14% | 227.76 | \-4.96 | \-2.13% |
+| 77 | [Autodesk Inc](https://www.slickcharts.com/symbol/ADSK) | [ADSK](https://www.slickcharts.com/symbol/ADSK) | 0.13% | 250.13 | 8.49 | 3.51% |
+| 78 | [PayPal Holdings, Inc. Common Stock](https://www.slickcharts.com/symbol/PYPL) | [PYPL](https://www.slickcharts.com/symbol/PYPL) | 0.13% | 60.89 | 0.42 | 0.70% |
+| 79 | [Astera Labs, Inc. Common Stock](https://www.slickcharts.com/symbol/ALAB) | [ALAB](https://www.slickcharts.com/symbol/ALAB) | 0.13% | 299.75 | \-20.42 | \-6.38% |
+| 80 | [CoreWeave, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/CRWV) | [CRWV](https://www.slickcharts.com/symbol/CRWV) | 0.12% | 93.67 | \-12.33 | \-11.63% |
+| 81 | [Honeywell Aerospace Inc. Common Stock](https://www.slickcharts.com/symbol/HONA) | [HONA](https://www.slickcharts.com/symbol/HONA) | 0.12% | 161.03 | \-0.53 | \-0.33% |
+| 82 | [Rocket Lab Corporation Common Stock](https://www.slickcharts.com/symbol/RKLB) | [RKLB](https://www.slickcharts.com/symbol/RKLB) | 0.12% | 79.74 | \-2.34 | \-2.85% |
+| 83 | [Axon Enterprise, Inc. Common Stock](https://www.slickcharts.com/symbol/AXON) | [AXON](https://www.slickcharts.com/symbol/AXON) | 0.12% | 623.05 | 18.73 | 3.10% |
+| 84 | [Xcel Energy, Inc.](https://www.slickcharts.com/symbol/XEL) | [XEL](https://www.slickcharts.com/symbol/XEL) | 0.12% | 79.33 | 0.12 | 0.15% |
+| 85 | [Coca-Cola Europacific Partners plc Ordinary Shares](https://www.slickcharts.com/symbol/CCEP) | [CCEP](https://www.slickcharts.com/symbol/CCEP) | 0.11% | 107.49 | 1.92 | 1.82% |
+| 86 | [Workday, Inc. Class A Common Stock](https://www.slickcharts.com/symbol/WDAY) | [WDAY](https://www.slickcharts.com/symbol/WDAY) | 0.11% | 192.26 | 1.08 | 0.57% |
+| 87 | [Exelon Corporation](https://www.slickcharts.com/symbol/EXC) | [EXC](https://www.slickcharts.com/symbol/EXC) | 0.11% | 45.44 | \-0.13 | \-0.29% |
+| 88 | [Ferrovial N.V. Ordinary Shares](https://www.slickcharts.com/symbol/FER) | [FER](https://www.slickcharts.com/symbol/FER) | 0.11% | 63.54 | \-0.38 | \-0.59% |
+| 89 | [Take-Two Interactive Software Inc](https://www.slickcharts.com/symbol/TTWO) | [TTWO](https://www.slickcharts.com/symbol/TTWO) | 0.11% | 243.02 | 1.41 | 0.58% |
+| 90 | [Thomson Reuters Corporation Common Shares](https://www.slickcharts.com/symbol/TRI) | [TRI](https://www.slickcharts.com/symbol/TRI) | 0.11% | 101.86 | 2.80 | 2.83% |
+| 91 | [Idexx Laboratories Inc](https://www.slickcharts.com/symbol/IDXX) | [IDXX](https://www.slickcharts.com/symbol/IDXX) | 0.11% | 557.10 | 11.01 | 2.02% |
+| 92 | [Old Dominion Freight Line](https://www.slickcharts.com/symbol/ODFL) | [ODFL](https://www.slickcharts.com/symbol/ODFL) | 0.10% | 208.45 | \-3.51 | \-1.65% |
+| 93 | [Paychex Inc](https://www.slickcharts.com/symbol/PAYX) | [PAYX](https://www.slickcharts.com/symbol/PAYX) | 0.10% | 120.71 | 2.17 | 1.83% |
+| 94 | [Keurig Dr Pepper Inc.](https://www.slickcharts.com/symbol/KDP) | [KDP](https://www.slickcharts.com/symbol/KDP) | 0.10% | 31.02 | 0.74 | 2.46% |
+| 95 | [Microchip Technology Inc](https://www.slickcharts.com/symbol/MCHP) | [MCHP](https://www.slickcharts.com/symbol/MCHP) | 0.10% | 77.67 | \-2.59 | \-3.23% |
+| 96 | [Roper Technologies, Inc. Common Stock](https://www.slickcharts.com/symbol/ROP) | [ROP](https://www.slickcharts.com/symbol/ROP) | 0.10% | 398.35 | 8.64 | 2.22% |
+| 97 | [Strategy Inc Common Stock Class A](https://www.slickcharts.com/symbol/MSTR) | [MSTR](https://www.slickcharts.com/symbol/MSTR) | 0.09% | 93.64 | \-4.04 | \-4.13% |
+| 98 | [DexCom, Inc.](https://www.slickcharts.com/symbol/DXCM) | [DXCM](https://www.slickcharts.com/symbol/DXCM) | 0.08% | 90.28 | 1.52 | 1.71% |
+| 99 | [GE HealthCare Technologies Inc. Common Stock](https://www.slickcharts.com/symbol/GEHC) | [GEHC](https://www.slickcharts.com/symbol/GEHC) | 0.08% | 72.96 | 0.59 | 0.82% |
+| 100 | [Alnylam Pharmaceuticals, Inc.](https://www.slickcharts.com/symbol/ALNY) | [ALNY](https://www.slickcharts.com/symbol/ALNY) | 0.07% | 229.75 | 5.16 | 2.30% |
+| 101 | [Copart Inc](https://www.slickcharts.com/symbol/CPRT) | [CPRT](https://www.slickcharts.com/symbol/CPRT) | 0.07% | 32.31 | 0.61 | 1.94% |
+| 102 | [The Kraft Heinz Company Common Stock](https://www.slickcharts.com/symbol/KHC) | [KHC](https://www.slickcharts.com/symbol/KHC) | 0.07% | 24.93 | 0.18 | 0.73% |
+

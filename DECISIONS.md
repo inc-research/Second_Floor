@@ -1,0 +1,333 @@
+# Second Floor — decision register
+
+Decisions settled before implementation began, with the reasoning and the condition that would
+reverse each one. The point of recording the reversal condition is that a coding agent (or you, in
+six months) can tell the difference between a decision that is load-bearing and one that was merely
+a coin flip.
+
+Second Floor is a companion to **First Floor**, and inherits a good deal from it. First Floor's own
+register lives at `export_fund_profiler/DECISIONS.md`; its entries are cited here as **FF D-nn** so
+that an inherited decision is visibly inherited and the two numbering schemes cannot collide.
+
+Settled 18 August 2026. Amend by appending, never by editing in place.
+
+---
+
+## Scope and posture
+
+### SF-01 · Seven questions, frozen for v1
+Four cross-sectional — what the fund holds that the benchmark does not, what the benchmark holds
+that the fund does not, what both hold, and by how much the shared weights differ. Three
+longitudinal — what has been dropped since a previous report, what has been added, and how the
+shared weights have moved. Nothing else ships in v1.
+
+The list is short on purpose. These four questions have exact answers computable from two lists of
+tickers and weights, with no market data, no history, and no assumptions. The moment a fifth
+question is added — sector drift, tracking error, overlap ratios — it brings a dependency the
+answer to the first four does not have.
+
+*Reverses if:* a question is added that is still exactly computable from the same two inputs. Anything
+requiring price history, returns, or a third data source is a different project.
+
+### SF-02 · Every fund whose holdings the user can obtain, not only buffered ones
+First Floor reads the *options* of buffer and managed-floor funds. Second Floor reads the *equity*
+of any fund that publishes a holdings file — which is nearly all of them, and overwhelmingly the
+plain index and sector ETFs an ordinary person actually owns. The buffered funds in
+`export_fund_profiler/template_input_csv_set/` are development fixtures because they were to hand,
+not because they are the target.
+
+*Reverses if:* a class of format proves genuinely unreadable. That narrows the claim in the
+interface — it does not narrow the design, which is format-agnostic by construction (SF-07, SF-11).
+
+### SF-03 · Everything happens in the browser, and therefore the app can hold no secret
+The file is read locally and never uploaded. No backend, no account, no telemetry, no network call
+after page load. Inherited from FF D-22, and Second Floor has even less excuse than First Floor to
+break it: a holdings file says what someone owns.
+
+The consequence deserves its own sentence, because it is the sort of thing that gets rediscovered
+expensively. **A static site served from GitHub Pages has no server, so it has nowhere to keep a
+secret.** Anything the page can read, a reader can read. An API key in the source, in the bundle, or
+injected into the bundle from an Actions secret at build time is a *published* key — the Actions
+secret protects the repository, not the artifact. So: no key ships, and no feature that would
+require one is in scope.
+
+This is recorded because the planning directive raised it, having seen a key exposed in a notebook.
+For the avoidance of doubt: there is no key of any kind anywhere in this repository today, and
+`fundprofiler_beta_foundation.py` makes no network call.
+
+*Reverses if:* never, for the static site. A feature genuinely needing a key would need a server,
+which is a different deployment target and a different decision.
+
+### SF-04 · Measurement, not advice — and a weight difference is not a verdict
+"This fund holds NVDA at 8.59% where the index holds it at 7.62%" is a measurement. "This fund is
+overweight NVDA" is jargon for the same measurement. "This fund is too concentrated in
+semiconductors" is a verdict, and is not something this app knows.
+
+Extends FF D-25, which banned the words that turn a measurement into a promise. Second Floor's
+audience is more exposed to the failure than First Floor's: someone who came here to check an
+investment they already own will read any evaluative adjective as a recommendation to act.
+
+*Reverses if:* never. It is the reason the app is trustworthy enough to be worth using.
+
+---
+
+## Data model
+
+### SF-05 · The benchmark is bundled, and this reverses FF D-10
+First Floor refuses to ship an index composition (FF D-10): membership and weights are not knowable
+from a holdings file, so estimating them is inventing data, and the section is omitted rather than
+guessed. That reasoning is correct and Second Floor keeps it — for *estimates*.
+
+A maintainer-curated snapshot is not an estimate. It is a transcription of a published list, dated
+and attributed, and it is either right or visibly wrong. So Second Floor bundles it.
+
+The reason to reverse is the audience. First Floor asks its user for a `reference_composition`
+document; the everyman this app is built for cannot produce one, has never seen a JSON file, and
+would close the tab. An app that answers "what is in the S&P 500 that your fund is missing" only
+for people who can already produce the S&P 500 answers it for nobody.
+
+The cost is real and is paid openly: a bundled snapshot goes stale, and staleness is disclosed
+rather than hidden (SF-06).
+
+*Reverses if:* an authoritative, freely redistributable, dated composition feed appears that a
+static page could bundle at build time. Then the transcription step goes away and the honesty
+problem goes with it.
+
+### SF-06 · No staleness gate — the date is stated, never enforced
+First Floor blocks active share when the composition is more than 90 days from the position
+(`MAX_COMPOSITION_GAP_DAYS`, FF spec §10). Second Floor does not.
+
+The benchmark snapshots are refreshed by hand by the maintainer as the indices rebalance, and the
+cadence of that is a fact about one person's calendar, not about the data. A gate calibrated to it
+would either fire constantly on a correct snapshot or never fire on a bad one, and a blocker that
+routinely appears on healthy input is a blocker users learn to ignore — which costs more than it
+saves, because it teaches them to ignore the ones that matter.
+
+So the benchmark's `as_of` appears on the report, in the JSON export, and beside the benchmark's
+name at the point of selection. It is never a blocker.
+
+*Reverses if:* the refresh becomes automated and acquires a reliable cadence, at which point a gate
+would mean something.
+
+### SF-07 · A benchmark is data, not code
+Adding an index is a source file plus an entry in `benchmark_constants/benchmarks.json`. It is never
+a new branch, a new module, or a new parser. Mirrors FF D-17 and FF D-41, which held the same line
+for issuer formats and are the reason First Floor supports four issuers without four adapters.
+
+The manifest carries what the source file cannot: `as_of`, the display name, the `source_note`, and
+which parser reads it. The Slickcharts exports carry no date of their own, so the date is an
+assertion by the maintainer and is stored where an assertion belongs — in a file a human edits,
+next to the file it describes.
+
+*Reverses if:* a benchmark appears whose format no parser option can express. The answer then is a
+new parser *named in the manifest*, not a branch inside an existing one.
+
+### SF-08 · The canonical ticker is the join key, and it is the only join key
+Trim, uppercase, and replace `-` and `/` with `.`. This is `clean_ticker` from
+`fundprofiler_beta_foundation.py`, and it is the whole rule. `BRK/B` in the xt export and `BRK.B` in
+the Slickcharts S&P snapshot are the same security; `BF.B` is the other one this matters for.
+
+Names are not a join key. `ALPHABET INC-CL A -`, `Alphabet Inc`, and
+`Alphabet Inc. Class A Common Stock` are three spellings of one company across three files in this
+repository, and no normalisation reconciles them. First Floor's `activeShare` joins on name
+(`analytics/sleeve.ts`) and is correct to, because a collared structure's constituents come from one
+file; Second Floor joins two files from two publishers and cannot.
+
+Dual share classes stay distinct. `GOOG` and `GOOGL` are separate rows in both benchmark snapshots
+with different weights, and merging them would silently answer a question nobody asked.
+
+Exchange-suffixed tickers are left exactly as they are. `100 HK`, `22UA GR` and `285A JP` appear in
+`xt_holdings.csv`; they are genuine equities that will simply never match a US benchmark, which is
+the correct answer and not an error.
+
+*Reverses if:* a fixture appears where one security is spelled two ways this rule cannot reconcile.
+The fix is then an alias table in the benchmark manifest — data, per SF-07 — and never a heuristic.
+
+### SF-09 · Only equity rows are compared; the rest are counted and disclosed
+A holdings file is not a list of stocks. `TEND_holdings.csv` is one ETF, three option contracts, a
+money-market fund and a cash-collateral line. Feeding those to a ticker comparison produces
+`IVV US FLEX` as a "holding the benchmark is missing", which is nonsense dressed as a finding.
+
+So non-equity rows are excluded from the four comparisons — and then counted, their total weight
+stated, and listed on request. This is FF D-16 ("silence beats a caveated wrong number") applied to
+rows rather than to figures: the row is not compared, and it is not disappeared either. A user whose
+weights sum to 87% is owed the other 13%.
+
+*Reverses if:* never. The disclosure half is the load-bearing half.
+
+### SF-10 · No look-through
+`IVVB_holdings.csv` holds exactly one equity: `IVV`, an S&P 500 ETF, at 100.36%. Compared against
+the S&P 500 the honest answer is "this fund holds one thing, and it is not any of the 503 names in
+the index" — which is true, and useless, unless the report also says plainly that the fund reaches
+the index through another fund and that this app does not open the second one.
+
+Opening it would mean shipping the holdings of every fund that might appear inside another fund,
+which is the hosted-data-feed obligation the whole design avoids (FF D-03).
+
+*Reverses if:* the user supplies the inner fund's holdings file themselves. That is a v2 feature and
+a composition of two things the app already does, not a new capability.
+
+### SF-11 · Weight is read, never derived
+Every holdings file examined publishes a weight column outright: iShares `Weight (%)`, JPMorgan
+`% of Net Assets`, the xt export `Weightings`. So Second Floor reads it.
+
+First Floor derives weights from `market_value` because it needs a market value anyway for the
+option arithmetic, and because it is reconstructing a structure rather than reporting a composition
+(`adapters/mapping.ts`). Second Floor needs neither. Deriving a number the file already states is a
+chance to be wrong about something that was handed over correctly.
+
+A file with no weight column falls through to the manual mapper, where the user says which column it
+is. It never falls through to a computed guess.
+
+*Reverses if:* a format appears with market values and no weights and is common enough to matter.
+Even then the derivation is a *mapping option* the user turns on, not a silent fallback.
+
+### SF-12 · Both sides are normalised before differencing, and both raw sums are reported
+Fund weights do not sum to 100. `IVVB` sums past it because `IVV` alone is 100.36%; a partial
+holdings list sums well under it; the xt export carries a short call at −16.76%. Differencing raw
+weights against a benchmark that does sum to 100 reports a difference driven by the discrepancy in
+totals rather than by composition.
+
+So both sides are scaled to sum to 1 over their compared (equity) rows before differencing — and
+both raw sums are printed, because the raw sum is the honest signal that scaling did something. A
+fund whose equity rows sum to 64% has had a large adjustment applied and the reader should be able
+to see that they did.
+
+Follows the same reasoning as `activeShare`'s normalisation in `analytics/sleeve.ts`, and the same
+role `weights_sum_raw` plays there.
+
+### SF-13 · The report document is the primary artifact; the page renders it
+The JSON export is the thing the app computes. The on-page report is one rendering of it. Mirrors
+FF D-05, and it is what makes the longitudinal half of SF-01 possible without a server: questions
+5–7 compare a report document the user saved last quarter against the one just computed. No storage,
+no account, no history, no upload.
+
+It also means the export has to be *sufficient* — everything questions 5–7 need must be in it, or
+the feature is broken for anyone who saved a file before the field was added.
+
+### SF-14 · Below 1.0, the MINOR version is the compatibility axis
+Inherited verbatim from FF D-34. A 0.1.x reader refuses 0.2.x and vice versa, because every 0.x
+document shares major 0 and a major-only check would be vacuous. At 1.0 the ordinary rule resumes.
+
+### SF-15 · A blocker carries a remedy
+Inherited from FF D-37. `Blocker.remedy` is required, not optional, because "what would make this
+different" is the half a hurried implementation drops and the half a non-specialist needs. A blocker
+with no remedy is a dead end.
+
+---
+
+## Implementation
+
+### SF-16 · TypeScript, and zero runtime dependencies
+TypeScript for the same reason as FF D-13: one implementation, running in the browser without
+shipping an interpreter. The pandas prototype is a test oracle, not a component — FF D-14's pattern,
+run once, freeze the numbers, port against them, retire.
+
+Zero runtime dependencies is the departure. First Floor's core pulls `ajv` and `ajv-formats` for
+schema validation. Second Floor has three small schemas whose validators are a few hundred lines of
+hand-written checks returning `Problem[]`, and a page whose premise is that it does nothing behind
+your back is a page that should be readable end to end. `esbuild` and `typescript` stay as build-time
+dev dependencies.
+
+*Reverses if:* the schemas grow enough that hand-written validation becomes the larger maintenance
+burden. Three documents is a long way from that.
+
+### SF-17 · Vendored modules are copied verbatim and never edited in place
+Six modules come across from First Floor unchanged (listed in `AGENTS.md` §3). Each carries a
+provenance header naming its origin path, and each stays byte-identical to that origin below the
+header. A needed change is a *new Second Floor file*, not an edit.
+
+This is the rule that makes `export_fund_profiler/MANIFEST.md`'s central claim — "no copied file was
+modified" — true rather than aspirational, and it means a drift between the two floors can be found
+with `diff` instead of by reading.
+
+*Reverses if:* the two codebases diverge enough that a vendored file is more confusing than a
+rewrite. Then it is rewritten wholesale as a Second Floor file and stops claiming provenance.
+
+### SF-18 · Fonts are embedded, never linked
+Arvo and Newsreader are vendored and base64'd into the stylesheet at build time. Inherited from
+FF D-42, and SF-03 makes it mandatory rather than merely preferable: a `<link>` to a font host is a
+network call on every open that tells that host who is reading a page whose entire premise is that
+nobody is told anything.
+
+Separate font files alongside the CSS would keep the page smaller and break the moment someone moves
+the HTML without the folder — and the `file://` case has to work. The build asserts the stylesheet
+contains no `url()` that is not a `data:` URI, so the promise is checked rather than remembered.
+
+### SF-19 · The build emits a self-contained static directory
+One directory, relative paths throughout, deployed by a GitHub Actions workflow to Pages. It must
+work opened from a `file://` path and from a project-page subpath (`/second-floor/`) without a
+rebuild, because an absolute `/assets/…` that works on a user site silently breaks on a project one.
+
+---
+
+## Interaction and presentation
+
+### SF-20 · One voice, plain, at v1
+First Floor ships plain and technical decks (FF D-24) and defaults to plain. Second Floor ships plain
+only. Its audience is explicitly and exclusively non-specialist, so a technical deck is a second set
+of prose to write, lint and keep synchronised for a reader who is not coming.
+
+The `Deck` typing is kept — the type that fails compilation when a metric has no copy — so adding a
+technical voice later is a data addition and not a refactor.
+
+*Reverses if:* the app acquires an audience that wants the specialist vocabulary. The machinery is
+already there.
+
+### SF-21 · Large type, and colour carries direction only
+The directive is explicit that colour gradients have been impairing legibility, so: colour encodes
+**direction** — held above the benchmark, held below it — and never magnitude. Magnitude is the
+number, which is exact and which everyone can read.
+
+Colour never carries meaning alone. Every coloured cell also carries a sign or a word, so the report
+survives being printed, screenshotted in greyscale, or read by someone who does not distinguish red
+from green — roughly one man in twelve, in an audience the directive describes as blue-collar men.
+
+Body type is set at a stated minimum size and line length, in numbers, in `AGENTS.md` §8. "Reasonably
+large" is not a specification.
+
+### SF-22 · Fetching instructions are product, not documentation
+How to get a holdings file from an issuer's page, and how to save the report JSON, keep it, and
+bring it back next quarter, appear in the interface at the moment they are needed — not in a README
+the target user will never open.
+
+Following FF D-32, they describe the *path* rather than linking it: issuer site, fund page, the
+"holdings" or "portfolio" tab, the download link. Issuer URLs rot, and a broken link table is both a
+recurring chore and a worse first impression than no link at all.
+
+---
+
+## Second pass
+
+Settled 18 August 2026, while writing the build brief.
+
+### SF-23 · The snapshot date is an assertion, and it is recorded as one — SF-O-01 closed
+Both current snapshots were captured **2026-08-18**, stated by the maintainer. That date goes into
+`benchmark_constants/benchmarks.json` as the `as_of` for `sp500` and `nasdaq100`.
+
+It is worth being precise about what the date means, because two different dates are in play and
+only one of them is knowable here. This is the date the *snapshot was taken*, not the date the index
+was *last rebalanced*. Slickcharts publishes neither, and the app is not in a position to infer the
+second from the first. So the field is named for what it is, and the `source_note` says so: a
+transcription taken on a stated day, not an index effective date.
+
+The general rule this settles: **a snapshot's `as_of` is always maintainer-asserted and always lives
+in the manifest.** It is never derived from a file's modification time, which records when the file
+was last touched by anything at all — a `git clone`, a `cp`, an editor that rewrote line endings —
+and would silently produce a confident wrong date on a fresh checkout. Where a date cannot be
+asserted, schema validation fails loudly rather than defaulting.
+
+*Reverses if:* a source begins publishing its own effective date, at which point that date is read
+rather than asserted and this becomes a parsing question instead of a manifest one.
+
+---
+
+## Open
+
+| # | Question | Blocking |
+|---|---|---|
+| ~~SF-O-01~~ | ~~Capture dates of the two Slickcharts snapshots.~~ **Closed by SF-23.** | — |
+| SF-O-02 | Which non-buffer ETF holdings files will be supplied as fixtures? The current five are all buffered funds. | Phase 2 |
+| SF-O-03 | Which 1–4 further benchmarks are wanted, and is their constituent data obtainable in the same form? | Post-v1 |
+| SF-O-04 | Is `second-floor` free on GitHub, and does the family want one org for both floors? | Repo creation |
+| SF-O-05 | Does the report JSON need the fund's own name in it by default, given FF D-02's caution about labelling a real product? | Phase 3 |

@@ -1,0 +1,29 @@
+{
+  "name": "second-floor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compares a fund's holdings against a benchmark index. Blind, local, bring your own holdings file.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "packages/copy",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "typecheck": "tsc --build --force",
+    "test": "npm run test --workspaces --if-present",
+    "check:vendored": "node scripts/check-vendored.mjs",
+    "build:benchmarks": "node --experimental-strip-types scripts/build-benchmarks.mjs",
+    "build:mappings": "node scripts/generate-mappings.mjs",
+    "check:benchmarks": "node --experimental-strip-types scripts/build-benchmarks.mjs --check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Read-only reference copy of First Floor. Vendored modules are committed under
+# packages/, with provenance headers (SF-17); this tree is not built, tested or
+# deployed, and is not part of this repository's history.
+export_fund_profiler/
