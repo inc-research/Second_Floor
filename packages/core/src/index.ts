@@ -89,6 +89,8 @@ export {
   compare,
   fundOnlyWeight,
   normaliseWeights,
+  sharedWeightInBenchmark,
+  sharedWeightInFund,
   type CompareInput,
   type CompareResult,
 } from './compare.ts';

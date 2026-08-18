@@ -194,3 +194,20 @@ export function benchmarkOnlyWeight(comparison: Comparison): number {
 export function fundOnlyWeight(comparison: Comparison): number {
   return fsum(comparison.fund_only.map((h) => h.weight_normalised));
 }
+
+/**
+ * How much of the fund sits in names the benchmark also holds.
+ *
+ * The copy for question 3 says that how much of the fund the overlap accounts
+ * for matters more than how many names it is — so the report has to supply the
+ * figure, or the sentence is an evasion. Twenty companies can be most of a
+ * fund's money and two hundred can be a little of it.
+ */
+export function sharedWeightInFund(comparison: Comparison): number {
+  return fsum(comparison.shared.map((h) => h.weight_fund));
+}
+
+/** The same overlap, measured as a share of the benchmark. */
+export function sharedWeightInBenchmark(comparison: Comparison): number {
+  return fsum(comparison.shared.map((h) => h.weight_benchmark));
+}
