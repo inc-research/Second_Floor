@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://second-floor.dev/schemas/0.1/benchmark.schema.json",
+  "title": "Benchmark",
+  "description": "A dated snapshot of an index's constituents and weights, bundled with the app (SF-05). This reverses First Floor's D-10, which refused to ship one: estimating a composition is inventing data, but a maintainer-curated transcription of a published list is not an estimate. The reason to bundle is the audience — someone who cannot produce an index composition file is exactly who this app is for.",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "as_of", "source_note", "constituents"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "examples": ["0.1.0"] },
+    "id": { "type": "string", "minLength": 1, "description": "Stable key. Written into every report so a later comparison can refuse to mix two benchmarks." },
+    "name": { "type": "string", "minLength": 1 },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The date the snapshot was transcribed, asserted by the maintainer in benchmarks.json (SF-23). NOT the date the index was last rebalanced — the source publishes neither. Never derived from a file's modification time, which records when the file was last touched by anything at all and would produce a confident wrong date on a fresh checkout. Shown on every report and never a blocker (SF-06)."
+    },
+    "source_note": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Required, because one honesty requirement attaches to every snapshot: it is a hand-made transcription taken on a stated day, not a live feed. Saying so is not optional, so the field is not optional."
+    },
+    "constituents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["ticker", "weight"],
+        "additionalProperties": false,
+        "properties": {
+          "ticker": { "type": "string", "minLength": 1, "description": "Canonical form: trimmed, uppercased, '-' and '/' replaced by '.' (SF-08). The only join key." },
+          "name": { "type": "string", "description": "Display only. Never a join key — three files here spell Alphabet three ways." },
+          "weight": { "type": "number", "description": "As published, in percent." },
+          "rank": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

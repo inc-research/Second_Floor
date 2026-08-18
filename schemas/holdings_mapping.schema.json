@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://second-floor.dev/schemas/0.1/holdings_mapping.schema.json",
+  "title": "Holdings mapping",
+  "description": "Which column in a holdings file is which. This is data, not code: supporting another issuer is a JSON file in examples/, and a drifted export is an edit to that file, never a branch (SF-07, FF D-17). Deliberately much smaller than First Floor's ColumnMapping — Second Floor reads a ticker and a weight, so there are no option fields, no expiry conventions and no multiplier.",
+  "type": "object",
+  "required": ["schema_version", "name", "columns"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "delimiter": { "type": "string", "maxLength": 1, "description": "A semicolon-separated European export is a saved setting, not a bug report." },
+    "header_row": { "type": "integer", "minimum": 0, "description": "Issuer exports carry a title, a date and blank lines above the real header. Auto-detected when omitted." },
+    "account_column": { "type": "string", "description": "Column separating one fund from another in a file that mixes them. xt_holdings.csv carries 179." },
+    "match": {
+      "type": "object",
+      "description": "How this file announces its format (FF D-41). A signature only nominates a profile; the profile must then read the file before it is offered (FF D-39).",
+      "required": ["headers"],
+      "additionalProperties": false,
+      "properties": {
+        "filename": { "type": "string", "description": "Regular-expression source. A named group (?<ticker>...) is read as the fund's ticker. May only ever ADD confidence — renaming a download is the likelier accident, so a renamed file is still recognised from its columns alone." },
+        "headers": { "type": "array", "items": { "type": "string" }, "description": "Matched with punctuation and spacing ignored." },
+        "preamble": { "type": "array", "items": { "type": "string" }, "description": "Strings expected above the header row." }
+      }
+    },
+    "columns": {
+      "type": "object",
+      "required": ["ticker", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "ticker": { "type": "string" },
+        "name": { "type": "string", "description": "Display only." },
+        "weight": { "type": "string", "description": "Required. Weight is read, never derived from market value (SF-11) — every issuer file examined publishes one, and deriving a number the file already states is a chance to be wrong about something handed over correctly." },
+        "asset_class": { "type": "string", "description": "Used to tell shares from options from cash. Markers are checked options-first: JPMorgan's column contains EQUITY CALL OPTION." },
+        "market_value": { "type": "string" }
+      }
+    },
+    "weight_unit": { "enum": ["percent", "fraction"], "description": "Omit to detect from the values. Detection judges absolute values, so a short position cannot net a percent column down into fraction territory." },
+    "option_markers": { "type": "array", "items": { "type": "string" } },
+    "cash_markers": { "type": "array", "items": { "type": "string" } },
+    "equity_markers": { "type": "array", "items": { "type": "string" } },
+    "shape_heuristics": { "type": "boolean", "description": "Recognise non-equity rows from the identifier's shape, for files with no asset-class column at all. A named strategy the mapping switches on, never a per-issuer branch." }
+  }
+}

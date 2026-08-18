@@ -6,3 +6,6 @@ dist/
 # packages/, with provenance headers (SF-17); this tree is not built, tested or
 # deployed, and is not part of this repository's history.
 export_fund_profiler/
+
+# Golden vectors are committed; the oracle that made them is retired after the
+# port passes (FF D-14), but stays in the tree so the claim can be rechecked.
