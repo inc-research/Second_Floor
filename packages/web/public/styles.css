@@ -12,6 +12,18 @@
  *
  * Sizes here are numbers rather than adjectives on purpose. "Reasonably large"
  * is not a specification, and this audience skews toward readers over forty.
+ *
+ * Every declared size is twice §8's stated minimums: body at 2.25rem (36px),
+ * table figures at 2rem, the wordmark at 3.5–5rem. §8 sets floors rather than
+ * targets, so this clears them by a wide margin and nothing in it is broken by
+ * the change.
+ *
+ * Doubled by writing the numbers out rather than by setting the root to 200%,
+ * for two reasons. The root size is what a reader's own browser setting scales,
+ * and taking it over means their preference stops doing anything. And the
+ * clamp() bounds below are mixed rem and vw: moving the root would double the
+ * rem ends and leave the vw middle where it was, so the headings would scale by
+ * some other number at most window widths.
  */
 
 @font-face {
@@ -49,8 +61,17 @@
   --ink-quiet: #a9a69f;
   --ink-faint: #7d7b75;
 
-  /* One accent, used for links and the wordmark rule. Not for data. */
+  /* One accent, used for links, rules and focus. Not for data. */
   --accent: #d6a75f;
+
+  /* The same accent as a solid fill, darkened. A colour that reads well as a
+   * thin line on the dark ground is too bright as a large block of it, and the
+   * primary button is the largest block on the page. Kept separate from
+   * --accent rather than darkening that: links and focus rings need the bright
+   * one against --ground, and moving both would trade a loud button for
+   * dimmer links. Dark ink on this is 5.7:1, comfortably past the 4.5:1 that
+   * bold text this size is held to. */
+  --accent-solid: #c08340;
 
   /* Direction only, never magnitude (SF-21). Both sit above 4.5:1 on the
    * raised ground, and neither is ever the only thing carrying the meaning —
@@ -59,7 +80,7 @@
   --below: #d98b7e;
 
   --measure: 68ch;
-  --body-size: 1.125rem;
+  --body-size: 2.25rem;
   --body-leading: 1.6;
 
   --sans: 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -110,16 +131,18 @@ header.masthead {
 .wordmark {
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-size: clamp(3.5rem, 10vw, 5rem);
   letter-spacing: -0.01em;
   margin: 0;
   color: var(--ink);
 }
 
-.wordmark .floor { color: var(--accent); }
+/* One colour across the whole wordmark. The span stays so the two words remain
+ * addressable, but "Floor" is no longer set apart in the accent. */
+.wordmark .floor { color: var(--ink); }
 
 .standfirst {
-  font-size: 1.0625rem;
+  font-size: 2.125rem;
   color: var(--ink-quiet);
   margin: 0.4rem 0 0;
   max-width: var(--measure);
@@ -134,20 +157,20 @@ h1, h2, h3 {
   color: var(--ink);
 }
 
-h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin: 2.5rem 0 0.75rem; }
+h1 { font-size: clamp(3rem, 8vw, 4rem); margin: 2.5rem 0 0.75rem; }
 h2 {
-  font-size: clamp(1.25rem, 3vw, 1.5rem);
+  font-size: clamp(2.5rem, 6vw, 3rem);
   margin: 2.75rem 0 0.75rem;
   padding-top: 1rem;
   border-top: 1px solid var(--rule-soft);
 }
-h3 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
+h3 { font-size: 2.25rem; margin: 1.75rem 0 0.5rem; }
 
 p { margin: 0 0 1rem; max-width: var(--measure); }
 
-.lede { font-size: 1.25rem; color: var(--ink); }
+.lede { font-size: 2.5rem; color: var(--ink); }
 .quiet { color: var(--ink-quiet); }
-.faint { color: var(--ink-faint); font-size: 1rem; }
+.faint { color: var(--ink-faint); font-size: 2rem; }
 
 /* The caveat that travels with a figure (INV-1). Not small print — it is set
  * at the same size as the body, because burying it would defeat the point. */
@@ -175,7 +198,7 @@ a:hover { text-decoration-thickness: 2px; }
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 1rem;
+  font-size: 2rem;
 }
 
 th, td {
@@ -186,7 +209,7 @@ th, td {
 
 thead th {
   font-family: var(--display);
-  font-size: 0.9375rem;
+  font-size: 1.875rem;
   font-weight: 700;
   color: var(--ink-quiet);
   background: var(--ground-sunken);
@@ -196,7 +219,7 @@ thead th {
 }
 
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-td.ticker { font-family: var(--mono); font-size: 0.9375rem; letter-spacing: 0.01em; }
+td.ticker { font-family: var(--mono); font-size: 1.875rem; letter-spacing: 0.01em; }
 
 tbody tr:hover { background: var(--ground-raised); }
 
@@ -223,7 +246,7 @@ td.below { color: var(--below); }
 }
 .card:hover { border-color: var(--accent); }
 .card h3 { margin: 0 0 0.35rem; }
-.card p { margin: 0; color: var(--ink-quiet); font-size: 1rem; }
+.card p { margin: 0; color: var(--ink-quiet); font-size: 2rem; }
 
 .cards { display: grid; gap: 1rem; grid-template-columns: 1fr; margin: 1.5rem 0; }
 @media (min-width: 46rem) {
@@ -232,7 +255,7 @@ td.below { color: var(--below); }
 
 button {
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: 2rem;
   color: var(--ink);
   background: var(--ground-raised);
   border: 1px solid var(--rule);
@@ -241,11 +264,16 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); color: #14151a; border-color: var(--accent); font-weight: 600; }
+button.primary {
+  background: var(--accent-solid);
+  color: #14151a;
+  border-color: var(--accent-solid);
+  font-weight: 600;
+}
 
 select, input[type='text'], input[type='date'] {
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: 2rem;
   color: var(--ink);
   background: var(--ground-sunken);
   border: 1px solid var(--rule);
@@ -254,7 +282,7 @@ select, input[type='text'], input[type='date'] {
   max-width: 100%;
 }
 
-label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-size: 1rem; }
+label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-size: 2rem; }
 
 /* Focus must be visible and must not rely on colour alone. */
 :focus-visible {
@@ -274,7 +302,7 @@ label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-si
 .blocker p { margin: 0; }
 .blocker .remedy { margin-top: 0.5rem; color: var(--ink-quiet); }
 
-.ledger { color: var(--ink-quiet); font-size: 1rem; }
+.ledger { color: var(--ink-quiet); font-size: 2rem; }
 
 .toast {
   position: fixed;
@@ -295,7 +323,7 @@ footer {
   padding-top: 1.5rem;
   border-top: 3px double var(--rule);
   color: var(--ink-faint);
-  font-size: 1rem;
+  font-size: 2rem;
 }
 
 @media print {
