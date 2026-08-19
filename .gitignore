@@ -2,6 +2,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Local tool settings. Ignored here rather than only in a personal global
+# ignore file, so a clone is protected on someone else's machine too.
+.claude/settings.local.json
+
 # Read-only reference copy of First Floor. Vendored modules are committed under
 # packages/, with provenance headers (SF-17); this tree is not built, tested or
 # deployed, and is not part of this repository's history.
