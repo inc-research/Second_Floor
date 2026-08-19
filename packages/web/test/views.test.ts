@@ -64,6 +64,11 @@ test('the start view renders, and tells the reader nothing is uploaded', async (
     // SF-22: the instructions for getting a file are in the interface.
     assert.ok(body.includes('How to find that file'));
     assert.ok(body.includes('Holdings, Portfolio, or Full Holdings'));
+    // SF-25: the Save As instruction is gone, because the page reads the
+    // spreadsheet itself. Three of the six issuers publish nothing else, and
+    // that step is where the reader in §1 gives up.
+    assert.ok(!/Save As/.test(body));
+    assert.ok(body.includes('CSV or an Excel file'));
     // The refusals are stated, not implied.
     assert.ok(body.includes('does not tell you what to buy'));
   });

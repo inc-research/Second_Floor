@@ -12,6 +12,171 @@ import type { HoldingsMapping } from './schema/types.ts';
 export const SHIPPED_MAPPINGS: readonly HoldingsMapping[] = [
 {
   "schema_version": "0.1.0",
+  "name": "Dimensional daily holdings export",
+  "header_row": 0,
+  "account_column": "etf_ticker",
+  "match": {
+    "filename": "^(?<ticker>[A-Za-z0-9]{2,6})\\.csv$",
+    "headers": [
+      "date",
+      "etf_ticker",
+      "ticker",
+      "description",
+      "weight",
+      "market_value",
+      "identifier",
+      "isin",
+      "sedol",
+      "shares",
+      "coupon_rate",
+      "maturity_date",
+      "principal"
+    ]
+  },
+  "columns": {
+    "ticker": "ticker",
+    "name": "description",
+    "weight": "weight",
+    "market_value": "market_value"
+  },
+  "weight_unit": "fraction",
+  "ticker_exchange_suffixes": [
+    "US",
+    "U"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "Fidelity fund page holdings, copied and saved as a CSV",
+  "header_row": 0,
+  "match": {
+    "headers": [
+      "Symbol",
+      "Company",
+      "Weight"
+    ]
+  },
+  "columns": {
+    "ticker": "Symbol",
+    "name": "Company",
+    "weight": "Weight"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": [
+    "cash central fund",
+    "cash†",
+    "net other assets",
+    "us dollar",
+    "money market"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "Fidelity fund page holdings, copied and saved as a CSV (lower-case headings)",
+  "header_row": 0,
+  "match": {
+    "headers": [
+      "symbol",
+      "company",
+      "weight"
+    ]
+  },
+  "columns": {
+    "ticker": "symbol",
+    "name": "company",
+    "weight": "weight"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": [
+    "cash central fund",
+    "cash†",
+    "net other assets",
+    "us dollar",
+    "money market"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "First Trust fund holdings export",
+  "header_row": 2,
+  "match": {
+    "filename": "^(?<ticker>[A-Za-z0-9]{2,6})-[Hh]oldings\\.(xlsx|csv)",
+    "headers": [
+      "Security Name",
+      "Identifier",
+      "CUSIP",
+      "Classification",
+      "Shares or Quantity",
+      "Market Value",
+      "Weighting"
+    ],
+    "preamble": [
+      "First Trust",
+      "Holdings as of"
+    ]
+  },
+  "columns": {
+    "ticker": "Identifier",
+    "name": "Security Name",
+    "weight": "Weighting",
+    "market_value": "Market Value"
+  },
+  "shape_heuristics": true,
+  "cash_markers": [
+    "$usd",
+    "us dollar",
+    "money market"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "Invesco complete holdings export",
+  "header_row": 0,
+  "match": {
+    "filename": "^invesco_[A-Za-z0-9_.-]+-Complete_Holdings\\.csv$",
+    "headers": [
+      "Ticker",
+      "Company",
+      "Share/ Par",
+      "% TNA",
+      "Class of shares",
+      "CUSIP",
+      "Market value"
+    ]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Company",
+    "weight": "% TNA",
+    "asset_class": "Class of shares",
+    "market_value": "Market value"
+  },
+  "weight_unit": "percent",
+  "option_markers": [
+    "option",
+    "warrant",
+    "swaption",
+    "derivative"
+  ],
+  "cash_markers": [
+    "uninvestible cash",
+    "cash",
+    "money market"
+  ],
+  "equity_markers": [
+    "common stock",
+    "real estate investment trust",
+    "preferred stock",
+    "stock",
+    "equity",
+    "adr",
+    "ordinary"
+  ]
+},
+{
+  "schema_version": "0.1.0",
   "name": "iShares fund holdings export",
   "header_row": 9,
   "match": {
@@ -175,6 +340,88 @@ export const SHIPPED_MAPPINGS: readonly HoldingsMapping[] = [
     "mmda",
     "cash&other",
     "cash & other"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "State Street SPDR daily holdings export",
+  "header_row": 4,
+  "match": {
+    "filename": "^holdings-daily-us-en-(?<ticker>[A-Za-z0-9]{2,6})\\.(xlsx|csv)",
+    "headers": [
+      "Name",
+      "Ticker",
+      "Identifier",
+      "SEDOL",
+      "Weight",
+      "Sector",
+      "Shares Held",
+      "Local Currency"
+    ],
+    "preamble": [
+      "Fund Name:",
+      "Ticker Symbol:",
+      "Holdings:"
+    ]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Name",
+    "weight": "Weight"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": [
+    "us dollar",
+    "money market",
+    "cash collateral"
+  ]
+},
+{
+  "schema_version": "0.1.0",
+  "name": "VanEck daily holdings export",
+  "header_row": 2,
+  "match": {
+    "filename": "^(?<ticker>[A-Za-z0-9]{2,6})_asof_[0-9]{8}\\.(xlsx|csv)",
+    "headers": [
+      "Number",
+      "Ticker",
+      "Holding Name",
+      "Identifier (FIGI)",
+      "Shares",
+      "Asset Class",
+      "Market Value (US$)",
+      "Notional Value",
+      "% of Net Assets"
+    ],
+    "preamble": [
+      "Daily Holdings"
+    ]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Holding Name",
+    "weight": "% of Net Assets",
+    "asset_class": "Asset Class",
+    "market_value": "Market Value (US$)"
+  },
+  "weight_unit": "percent",
+  "option_markers": [
+    "option",
+    "warrant",
+    "derivative"
+  ],
+  "cash_markers": [
+    "cash bal",
+    "cash",
+    "money market"
+  ],
+  "equity_markers": [
+    "stock",
+    "equity",
+    "reit",
+    "adr",
+    "ordinary"
   ]
 }
 ] as const;

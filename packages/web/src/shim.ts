@@ -12,8 +12,11 @@
 export {
   BENCHMARK_CHOICES,
   SHIPPED_MAPPINGS,
+  XlsxError,
   benchmarkById,
   benchmarkOnlyWeight,
+  looksLikeXlsx,
+  xlsxToCsv,
   fundOnlyWeight,
   sharedWeightInBenchmark,
   sharedWeightInFund,

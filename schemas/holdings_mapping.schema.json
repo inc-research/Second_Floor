@@ -39,6 +39,7 @@
     "option_markers": { "type": "array", "items": { "type": "string" } },
     "cash_markers": { "type": "array", "items": { "type": "string" } },
     "equity_markers": { "type": "array", "items": { "type": "string" } },
-    "shape_heuristics": { "type": "boolean", "description": "Recognise non-equity rows from the identifier's shape, for files with no asset-class column at all. A named strategy the mapping switches on, never a per-issuer branch." }
+    "shape_heuristics": { "type": "boolean", "description": "Recognise non-equity rows from the identifier's shape, for files with no asset-class column at all. A named strategy the mapping switches on, never a per-issuer branch." },
+    "ticker_exchange_suffixes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Exchange codes to drop from the end of a ticker before §5.1 canonicalises it, given without the separating space: [\"US\", \"U\"]. A qualification of §5.1, not a repeal of it — see DECISIONS.md. Only for files that append a code to EVERY domestic ticker, which is a statement about the file's convention rather than about the securities. Dimensional writes 1,927 of DXUV's 2,037 rows as `DG US`; left alone, a US fund overlaps the S&P 500 on five names. Never use this to reach a match: `100 HK` is a Hong Kong listing and stripping `HK` would invent a US holding." }
   }
 }

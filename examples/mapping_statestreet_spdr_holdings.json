@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "name": "State Street SPDR daily holdings export",
+  "header_row": 4,
+  "match": {
+    "filename": "^holdings-daily-us-en-(?<ticker>[A-Za-z0-9]{2,6})\\.(xlsx|csv)",
+    "headers": ["Name", "Ticker", "Identifier", "SEDOL", "Weight", "Sector", "Shares Held", "Local Currency"],
+    "preamble": ["Fund Name:", "Ticker Symbol:", "Holdings:"]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Name",
+    "weight": "Weight"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": ["us dollar", "money market", "cash collateral"]
+}

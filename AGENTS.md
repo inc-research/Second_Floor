@@ -126,6 +126,7 @@ concerns by leaving it out of the workspaces glob and the tsconfig references.
     report.ts              assembles; renders nothing
     schema/types.ts  schema/validate.ts
     adapters/csv.ts †  adapters/optionNames.ts †  sum.ts †
+    adapters/xlsx.ts       .xlsx → CSV text; the one async thing in the core (SF-25)
     diagnostics.ts ‡
 
   packages/copy/src/
@@ -147,8 +148,10 @@ concerns by leaving it out of the workspaces glob and the tsconfig references.
     generate-mappings.mjs  examples/mapping_*.json → mappings.generated.ts
     check-vendored.mjs     SF-17 drift check
 
-  examples/    mapping_*.json, synthetic holdings CSVs, a sample report
+  examples/    mapping_*.json (source), a sample report; real issuer downloads
+               land here and are gitignored — data, not repository content
   fixtures/    synthetic look-alikes for committed tests (FF D-31)
+               plus test/xlsx-fixture.ts, which builds workbooks in memory
   .github/workflows/pages.yml
 ```
 
@@ -273,10 +276,22 @@ match? { filename?, headers[], preamble[]? }
 columns { ticker, name?, weight, asset_class?, market_value? }
 weight_unit?     'percent' | 'fraction'   (default: detect, §5.4)
 equity_markers?  cash_markers?  option_markers?
+shape_heuristics?         classify non-equity rows from the identifier's shape (§5.3)
+ticker_exchange_suffixes? market codes to drop before §5.1 canonicalises (SF-24)
 ```
 
 Ship one per known issuer in `examples/mapping_*.json` (SF-07's rule applied to formats: a new
 issuer is a JSON file, never a branch — FF D-17, FF D-41).
+
+**Eleven ship.** iShares, JPMorgan (two — the same issuer exports two header rows), the multi-fund
+daily format, and, from the third pass: State Street SPDR, First Trust, VanEck, Dimensional, Invesco,
+and Fidelity (two — the fund page is copied by hand and the headings arrive capitalised or not; the
+recogniser ignores case, the reader looks columns up by their exact name and does not).
+
+**Omit `weight_unit` when the same file can arrive in two units.** First Trust stores `0.1097` in a
+cell formatted `0.00%`, so the workbook holds a fraction and Excel's Save As writes `10.97%`. Stating
+the unit makes the mapping right for one route and wrong for the other; §5.4's detection is right for
+both (SF-25).
 
 ---
 
@@ -299,6 +314,18 @@ That is the whole rule (SF-08). It is `clean_ticker` from `fundprofiler_beta_fou
   equities that will never match a US benchmark — a correct "held, not in the index" answer, not an
   error and not a row to exclude.
 - An empty ticker after canonicalisation makes the row unreadable (INV-4), disclosed under INV-3.
+
+**One qualification, and only where a mapping asks for it (SF-24).** Dimensional writes every
+domestic ticker with a market code after it — `DG US`, `TRS US`, some truncated to `PSKY U` — so the
+code says which *file* this is, not which market the security trades on. Read literally, DXUV
+overlaps the S&P 500 on 5 names and 3.12% of its weight, against 406 names and 66.75% once the code
+is dropped. `holdings_mapping.ticker_exchange_suffixes` names the codes; `stripExchangeSuffix` runs
+**before** the rule above rather than instead of it, so `UHAL/B U` becomes `UHAL/B` and then
+`UHAL.B`. It is opt-in, counted on `HoldingsFile.tickers_shortened`, and said out loud in the mapper
+view.
+
+This is never a tool for reaching a match. `100 HK` stays `100 HK`; stripping `HK` would invent a US
+holding, which is worse than the miss it fixes.
 
 Do not join on names. `ALPHABET INC-CL A -`, `Alphabet Inc`, and
 `Alphabet Inc. Class A Common Stock` are one company in three files here, and no normalisation
@@ -353,9 +380,26 @@ Observed vocabularies, which the shipped mappings must cover:
 |---|---|---|
 | iShares (`IVVB`, `TEND`) | `Asset Class` | `Equity`, `Futures`, `Money Market`, `Cash`, `Cash Collateral and Margins`, `Other Derivatives` |
 | JPMorgan | `Security Type` | `DOMESTIC COMMON STOCK`, `REIT`, `EQUITY CALL OPTION`, `EQUITY PUT OPTION`, `MONEY MARKET`, `CURRENCIES` |
+| VanEck (`SMH`, `TRUN`) | `Asset Class` | `Stock`, `Cash Bal`, `Cash` |
+| Invesco | `Class of shares` | `Common Stock`, `Real Estate Investment Trust`, `Money Market Fund, Taxable`, `Uninvestible Cash`, `Currency` |
+| State Street SPDR, First Trust, Dimensional, Fidelity | *(none)* | — |
 | xt | *(none)* | — |
 
 `REIT` is equity. `CURRENCIES` and `Futures` are not.
+
+Two traps in that table. Invesco spells `Real Estate Investment Trust` out, which does not contain
+the default `reit` marker, so without the mapping saying so a fund's whole property sleeve falls to
+`other_non_equity`. And First Trust has a `Classification` column that looks like an asset class and
+is a GICS sector — `Software`, `Information Technology` — so mapping it to `asset_class` sends
+*every* holding to `other_non_equity`. A column is only an asset class if its vocabulary is row
+kinds.
+
+**Where the shape heuristics must stay off.** They read the identifier and the name together, so a
+file whose tickers carry a market code trips them: `DG US` + `DOLLAR GENERAL CORP` contains
+"us dollar", and `TRS US` matches the total-return-swap test. Dimensional loses three real holdings
+to that. Where the rows the heuristics would have caught carry no ticker anyway — as Dimensional's
+cash and currency-contract lines do — they are disclosed as unreadable either way, which is the safer
+of the two wrong answers. Prefer a disclosed miss to a silent exclusion.
 
 **When there is no asset-class column, classify from the identifier's shape.** `xt_holdings.csv` has
 4,761 rows across 179 accounts and no type column at all. Reject:
@@ -656,16 +700,28 @@ The five fixtures and what each is for:
 | `jpmorgan_style.csv` | The `EQUITY CALL OPTION` ordering trap, a REIT that is equity, a `CURRENCIES` row that is not, and two footer rows that are not holdings. |
 | `multi_fund_style.csv` | Two accounts in one file, and shape classification with no asset-class column: OCC contracts, a `TRS` swap, a CUSIP-keyed bill, `Cash&Other`, a short position, and a foreign listing that must survive. |
 | `fund_of_fund_style.csv` | SF-10's look-through case — one holding, at 100.36%, and it is another fund. |
+| `statestreet_style.csv` | Three preamble lines *and a blank one* before the headings, options written as bare OCC symbols in the ticker column, a short call at a negative weight, `-` standing in for a ticker on the cash and money-market lines, and two footer paragraphs. |
+| `firsttrust_style.csv` | A `Classification` column that is a GICS sector and must not be read as an asset class, fractional weights whose unit is detected rather than stated, and a `$USD` line that passes `isUsableTicker`. |
+| `vaneck_style.csv` | A blank row inside the preamble, `Stock` / `Cash Bal` / `Cash` as the asset-class vocabulary, weights carrying `%` and values carrying `$`, and `-USD CASH-` — which canonicalises to a usable ticker and is kept out by its asset class alone. |
+| `dimensional_style.csv` | SF-24's case: `ALPHA US`, the truncated `EPSLN U`, a bare `GAMMA`, and `DELTA/B U` — which proves the code is dropped *before* §5.1 rather than instead of it. Also why the shape heuristics stay off for this format. |
+| `invesco_style.csv` | A byte-order mark, every field quoted, `Real Estate Investment Trust` spelled out, `Currency` and `Uninvestible Cash` told apart, and a weight written `--`. |
+| `fidelity_style.csv` / `fidelity_lowercase_style.csv` | The same page copied by hand twice, capitalised and not. Cash lines carry no symbol at all, so they are excluded by name; a foreign listing given a numeric local code is disclosed rather than compared. |
 
 Note that `jpmorgan_style.csv` deliberately holds one invented off-index name. Without it every
 holding is an index member, the "what does this fund own that the index does not" section correctly
 renders empty, and the view test covering all four tables has nothing to find.
 
-**Still needed (SF-O-02):** all five current fixtures are buffered or managed-floor funds, which is
-the format class Second Floor is *least* about (SF-02). Plain index and sector ETF holdings files —
-Vanguard, State Street, Schwab, Invesco — are the actual target and are not yet in hand. Expect the
-mapping set to grow as they arrive; that growth should be JSON files only (FF D-17). If adding a
-format requires a code change, stop and reconsider the mapping schema instead.
+The `.xlsx` reader's fixtures are built in memory by `packages/core/test/xlsx-fixture.ts` rather than
+committed as binaries, so the format under test is written out where it can be read and its awkward
+parts varied one at a time.
+
+**SF-O-02 is closed.** Two holdings files each from State Street, First Trust, Dimensional, Invesco,
+VanEck and Fidelity arrived on 19 August 2026, and all six are plain index or sector funds — the
+class SF-02 says this app is actually about. Vanguard publishes no downloadable holdings file and is
+out of scope until it does. Five of the six needed nothing but a JSON file; the two that did not are
+SF-24 and SF-25, and both are recorded with the evidence that forced them. The rule stands for what
+comes next: if adding a format requires a code change, stop and reconsider the mapping schema
+instead.
 
 ---
 

@@ -1,0 +1,16 @@
+{
+  "schema_version": "0.1.0",
+  "name": "Fidelity fund page holdings, copied and saved as a CSV",
+  "header_row": 0,
+  "match": {
+    "headers": ["Symbol", "Company", "Weight"]
+  },
+  "columns": {
+    "ticker": "Symbol",
+    "name": "Company",
+    "weight": "Weight"
+  },
+  "weight_unit": "percent",
+  "shape_heuristics": true,
+  "cash_markers": ["cash central fund", "cash†", "net other assets", "us dollar", "money market"]
+}

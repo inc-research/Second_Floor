@@ -131,6 +131,7 @@ test('a report a Second Floor build produced round-trips through JSON', () => {
     unreadable: [],
     ignored: [],
     rows_read: 2,
+    tickers_shortened: 0,
     weight_unit: 'percent',
     weight_unit_detected: false,
     blockers: [],

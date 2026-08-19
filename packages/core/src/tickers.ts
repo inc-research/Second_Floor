@@ -33,6 +33,38 @@ export function canonicalTicker(raw: string): string {
 }
 
 /**
+ * Drop a trailing exchange code, for the files whose convention is to add one.
+ *
+ * §5.1 leaves suffixes alone, and for `100 HK` and `285A JP` that is right: they
+ * are foreign listings, and never matching a US benchmark is the correct answer
+ * rather than an error. This is the case §5.1 did not have in front of it.
+ * Dimensional writes `DG US` for Dollar General and `TRS US` for TriMas — 1,927
+ * of DXUV's 2,037 rows — so the code says which file this is, not which market
+ * the security trades on. Read literally, that fund overlaps the S&P 500 on five
+ * names and 3.12% of its weight, against 406 names and 66.75% once the code is
+ * dropped.
+ *
+ * So this is not a change to §5.1's rule. It runs *before* it, only when a
+ * mapping names the codes to drop, and what it did is counted and disclosed.
+ *
+ * Only a code separated by a space is dropped, so `UHAL/B U` becomes `UHAL/B`
+ * and `FCFS` — which the same file writes with no code at all — is untouched.
+ * Longest suffix first, so `US` is tried before `U`.
+ */
+export function stripExchangeSuffix(raw: string, suffixes: readonly string[]): string {
+  const trimmed = raw.trim();
+  const ordered = [...suffixes].sort((a, b) => b.length - a.length);
+  for (const suffix of ordered) {
+    if (suffix === '') continue;
+    const tail = ` ${suffix}`;
+    if (trimmed.length > tail.length && trimmed.toUpperCase().endsWith(tail.toUpperCase())) {
+      return trimmed.slice(0, trimmed.length - tail.length).trim();
+    }
+  }
+  return trimmed;
+}
+
+/**
  * The longest thing that can still be a symbol.
  *
  * US listed symbols run to five characters. The longest legitimate values seen

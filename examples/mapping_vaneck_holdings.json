@@ -1,0 +1,21 @@
+{
+  "schema_version": "0.1.0",
+  "name": "VanEck daily holdings export",
+  "header_row": 2,
+  "match": {
+    "filename": "^(?<ticker>[A-Za-z0-9]{2,6})_asof_[0-9]{8}\\.(xlsx|csv)",
+    "headers": ["Number", "Ticker", "Holding Name", "Identifier (FIGI)", "Shares", "Asset Class", "Market Value (US$)", "Notional Value", "% of Net Assets"],
+    "preamble": ["Daily Holdings"]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Holding Name",
+    "weight": "% of Net Assets",
+    "asset_class": "Asset Class",
+    "market_value": "Market Value (US$)"
+  },
+  "weight_unit": "percent",
+  "option_markers": ["option", "warrant", "derivative"],
+  "cash_markers": ["cash bal", "cash", "money market"],
+  "equity_markers": ["stock", "equity", "reit", "adr", "ordinary"]
+}

@@ -12,6 +12,11 @@ backend, no account, and no network call after the page loads.
 A companion to **First Floor**, which reads the options of buffer and managed-floor funds. Second
 Floor reads the equity of any fund that publishes a holdings file.
 
+It recognises the holdings files published by iShares, JPMorgan, State Street SPDR, First Trust,
+VanEck, Dimensional, Invesco and Fidelity, and reads them without being told which columns are which.
+CSV or Excel — the spreadsheet is read directly, so nothing has to be converted first. Any other
+format can be mapped by hand, and supporting a new issuer is a JSON file rather than a code change.
+
 ## The seven questions
 
 From one holdings file and one benchmark:
@@ -45,7 +50,7 @@ Instructions for *using* the app are in the app, at the moment they are needed, 
 ```
 npm install
 npm run build            # typecheck every package
-npm test                 # 106 tests
+npm test                 # 120 tests on a fresh clone; 141 beside the issuer files
 npm run build --workspace @second-floor/web
 npm run serve --workspace @second-floor/web
 ```

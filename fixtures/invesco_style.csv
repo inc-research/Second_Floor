@@ -1,0 +1,14 @@
+﻿Ticker,Company,Share/ Par,% TNA,Class of shares,CUSIP,Market value
+"ALPHA","Alpha Holdings Inc","10,756.00","25.50%","Common Stock","000000201","$2,818,072"
+"BETA","Beta Corporation","23,594.00","20.25%","Common Stock","000000202","$2,778,665.38"
+"GAMMA","Gamma Properties Inc","8,525.00","15.00%","Real Estate Investment Trust","000000203","$1,880,700.25"
+"DELTA","Delta Group Inc","7,288.00","12.75%","Common Stock","000000204","$2,647,366"
+"EPSILON","Epsilon Corp","97,268.00","10.50%","Common Stock","000000205","$2,223,546.48"
+"ZETA","Zeta Industries Inc","11,447.00","8.00%","Common Stock","000000206","$2,196,335.89"
+"ETA","Eta Holdings Inc","10,002.00","7.00%","Common Stock","000000207","$2,175,935.10"
+"AGPXX","Invented Government Money Market Fund","1,000.00","0.75%","Money Market Fund, Taxable","000000208","$1,000"
+"--","SECURITIES LENDING - AGENT","1.00","0.00%","Uninvestible Cash","LENDAGNT","$0.01"
+"USD","CASH & EQUIVALENTS","-3.02","0.00%","Currency","CASHUSD00","-$3.02"
+"USDPDV","USD Pending Dividends","0.00","--","Currency","--","$25,127.50"
+
+# as of 2026-08-18

@@ -11,7 +11,7 @@
 
 import { parseCsv, parseNumber, type CsvTable } from './adapters/csv.ts';
 import { parseOptionName } from './adapters/optionNames.ts';
-import { canonicalTicker, isUsableTicker } from './tickers.ts';
+import { canonicalTicker, isUsableTicker, stripExchangeSuffix } from './tickers.ts';
 import { fsum } from './sum.ts';
 import { BLOCKERS, type Blocker } from './diagnostics.ts';
 import type {
@@ -51,6 +51,16 @@ export interface HoldingsFile {
   ignored: ExcludedRow[];
   /** Data rows considered, for the selected account. */
   rows_read: number;
+  /**
+   * Tickers that lost a trailing exchange code, because the mapping named codes
+   * to drop (`ticker_exchange_suffixes`).
+   *
+   * Counted so it can be said out loud. This is the one place the join key is
+   * touched by anything other than §5.1, and a page that quietly rewrites the
+   * key it joins on is asking to be trusted about something the reader can no
+   * longer see.
+   */
+  tickers_shortened: number;
   /** The unit the weight column was read in, and whether that was detected or stated. */
   weight_unit: WeightUnit;
   weight_unit_detected: boolean;
@@ -219,6 +229,17 @@ export function readHoldings(
   const cell = (row: string[], column: string | undefined): string =>
     column === undefined ? '' : (row[index.get(column) ?? -1] ?? '');
 
+  // §5.1 with the one qualification a mapping may switch on. Counted, so the
+  // reader is told the key was shortened rather than left to notice.
+  let tickersShortened = 0;
+  const suffixes = mapping.ticker_exchange_suffixes;
+  const keyOf = (raw: string): string => {
+    if (suffixes === undefined || suffixes.length === 0) return canonicalTicker(raw);
+    const shortened = stripExchangeSuffix(raw, suffixes);
+    if (shortened !== raw.trim()) tickersShortened++;
+    return canonicalTicker(shortened);
+  };
+
   const blockers: Blocker[] = [];
   if (!index.has(mapping.columns.ticker)) blockers.push(BLOCKERS.noTickerColumn());
   if (!index.has(mapping.columns.weight)) blockers.push(BLOCKERS.noWeightColumn());
@@ -241,6 +262,7 @@ export function readHoldings(
       unreadable: [],
       ignored: [],
       rows_read: selected.length,
+      tickers_shortened: 0,
       weight_unit: mapping.weight_unit ?? 'percent',
       weight_unit_detected: mapping.weight_unit === undefined,
       blockers,
@@ -260,13 +282,16 @@ export function readHoldings(
     const name = cell(row, mapping.columns.name).trim();
     const account = mapping.account_column ? cell(row, mapping.account_column).trim() : null;
     const weight = parseNumber(cell(row, mapping.columns.weight));
+    // Once per row: keyOf counts what it shortened, so calling it twice would
+    // report the file as twice as rewritten as it is.
+    const key = keyOf(rawTicker);
 
     // A row carrying neither a ticker nor a weight is not a position — it is
     // the footer. Checked before anything else, because an asset-class column
     // is blank on those rows too, and a blank asset class would otherwise send
     // a legal disclaimer into the excluded-holdings ledger as though the fund
     // held it.
-    if (!isUsableTicker(canonicalTicker(rawTicker)) && weight === null) {
+    if (!isUsableTicker(key) && weight === null) {
       return { row: excludedAs('not_a_holding'), ticker: '', name, weight: null, account };
     }
 
@@ -280,7 +305,7 @@ export function readHoldings(
           // not silently promoted to equity. It is disclosed (INV-3).
           (mapping.columns.asset_class ? excludedAs('other_non_equity') : EQUITY));
 
-    return { row: kind, ticker: canonicalTicker(rawTicker), name, weight, account };
+    return { row: kind, ticker: key, name, weight, account };
   });
 
   // Second pass: the unit, decided across the equity rows only. Cash and option
@@ -360,6 +385,7 @@ export function readHoldings(
     unreadable,
     ignored,
     rows_read: selected.length,
+    tickers_shortened: tickersShortened,
     weight_unit: weightUnit,
     weight_unit_detected: mapping.weight_unit === undefined,
     blockers,

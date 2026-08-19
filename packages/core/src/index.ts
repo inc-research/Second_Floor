@@ -119,6 +119,17 @@ export {
 // The CSV reader, vendored from First Floor (SF-17).
 export { parseCsv, parseNumber, type CsvOptions, type CsvTable } from './adapters/csv.ts';
 
+// The spreadsheet reader, for the issuers that publish nothing else. The one
+// asynchronous thing in the core, because decompression is; it turns bytes into
+// CSV text and everything past it is unchanged and unaware.
+export {
+  XlsxError,
+  looksLikeXlsx,
+  readXlsx,
+  xlsxToCsv,
+  type XlsxSheet,
+} from './adapters/xlsx.ts';
+
 // Exact summation. Summing 4,700 weights naively is a determinism defect
 // (FF D-33).
 export { fsum, fsumBy } from './sum.ts';

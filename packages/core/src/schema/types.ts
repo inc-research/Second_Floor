@@ -103,6 +103,21 @@ export interface HoldingsMapping {
    * a per-issuer branch (FF D-17).
    */
   shape_heuristics?: boolean;
+  /**
+   * Exchange codes to drop from the end of a ticker before §5.1 canonicalises
+   * it, given without the separating space: `["US", "U"]`.
+   *
+   * §5.1 says exchange suffixes pass through untouched, and for `100 HK` and
+   * `285A JP` that is right — they are foreign listings, and never matching a US
+   * benchmark is the correct answer. This is the case §5.1 did not have in front
+   * of it: a file that appends a code to *every* domestic ticker, which says
+   * something about the file's convention rather than about the securities.
+   * Dimensional writes 1,927 of DXUV's 2,037 rows as `DG US`; read literally, a
+   * US value fund overlaps the S&P 500 on five names and 3.12% of its weight.
+   *
+   * Opt-in per mapping, counted, and disclosed on the result — never a default.
+   */
+  ticker_exchange_suffixes?: string[];
 }
 
 // ---------------------------------------------------------------------------

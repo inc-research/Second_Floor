@@ -9,3 +9,19 @@ export_fund_profiler/
 
 # Golden vectors are committed; the oracle that made them is retired after the
 # port passes (FF D-14), but stays in the tree so the claim can be rechecked.
+
+# Real issuer downloads. They are development targets, not repository content
+# (FF D-31): they carry claims about live products, they go stale the day after
+# they are downloaded, and nothing here needs them — the committed tests run
+# against the synthetic look-alikes in fixtures/, and do so with nothing skipped
+# on a fresh clone.
+#
+# Drop new ones in examples/ and they are picked up by the second tier of
+# packages/core/test/issuer-formats.test.ts and xlsx.test.ts without being
+# committed. The .csv siblings of the .xlsx downloads are derived and can be
+# regenerated with readXlsx at any time.
+#
+# Only the data is ignored. examples/mapping_*.json is the mapping set and is
+# source (SF-07, FF D-17), and stays tracked.
+examples/*.csv
+examples/*.xlsx

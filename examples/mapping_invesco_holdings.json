@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.1.0",
+  "name": "Invesco complete holdings export",
+  "header_row": 0,
+  "match": {
+    "filename": "^invesco_[A-Za-z0-9_.-]+-Complete_Holdings\\.csv$",
+    "headers": ["Ticker", "Company", "Share/ Par", "% TNA", "Class of shares", "CUSIP", "Market value"]
+  },
+  "columns": {
+    "ticker": "Ticker",
+    "name": "Company",
+    "weight": "% TNA",
+    "asset_class": "Class of shares",
+    "market_value": "Market value"
+  },
+  "weight_unit": "percent",
+  "option_markers": ["option", "warrant", "swaption", "derivative"],
+  "cash_markers": ["uninvestible cash", "cash", "money market"],
+  "equity_markers": ["common stock", "real estate investment trust", "preferred stock", "stock", "equity", "adr", "ordinary"]
+}

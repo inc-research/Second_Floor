@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "name": "Dimensional daily holdings export",
+  "header_row": 0,
+  "account_column": "etf_ticker",
+  "match": {
+    "filename": "^(?<ticker>[A-Za-z0-9]{2,6})\\.csv$",
+    "headers": ["date", "etf_ticker", "ticker", "description", "weight", "market_value", "identifier", "isin", "sedol", "shares", "coupon_rate", "maturity_date", "principal"]
+  },
+  "columns": {
+    "ticker": "ticker",
+    "name": "description",
+    "weight": "weight",
+    "market_value": "market_value"
+  },
+  "weight_unit": "fraction",
+  "ticker_exchange_suffixes": ["US", "U"]
+}

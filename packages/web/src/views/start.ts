@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: MIT
 
 import { el, append } from '../dom.ts';
+import { XlsxError, looksLikeXlsx, xlsxToCsv } from '../shim.ts';
 import type { AppState } from '../state.ts';
 
 export interface StartHandlers {
   onCsv: (text: string, filename: string) => void;
   onGuide: () => void;
+}
+
+/**
+ * Turn whatever was chosen into CSV text.
+ *
+ * Which format a file is, is decided by its first four bytes rather than by its
+ * name. People rename downloads, and a `.csv` that is really a spreadsheet is a
+ * thing that happens; being wrong about it here would show the reader a page of
+ * zip header instead of their fund.
+ */
+async function textOfChosenFile(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (looksLikeXlsx(bytes)) return xlsxToCsv(bytes);
+  return new TextDecoder().decode(bytes);
 }
 
 /**
@@ -29,23 +44,39 @@ export function startView(_state: AppState, h: StartHandlers): HTMLElement {
       'is no server for it to go to.'),
   ]);
 
+  // Where a problem with the chosen file is said, in the place the reader just
+  // acted (INV-2: never a cause without a remedy).
+  const problem = el('div', {});
+
   const fileInput = el('input', { type: 'file' });
-  fileInput.setAttribute('accept', '.csv,text/csv');
+  fileInput.setAttribute('accept', '.csv,.xlsx,text/csv');
   fileInput.style.display = 'none';
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => h.onCsv(String(reader.result ?? ''), file.name);
-    reader.readAsText(file);
+    void textOfChosenFile(file).then(
+      (text) => h.onCsv(text, file.name),
+      (error: unknown) => {
+        append(problem, [
+          el('div', { class: 'blocker' },
+            el('p', {}, error instanceof XlsxError
+              ? error.message
+              : 'That file could not be read.'),
+            el('p', { class: 'remedy' },
+              'Try the CSV version if the fund’s page offers one. If the download is a PDF, ' +
+              'this page cannot read it, and that is worth knowing about the fund.')),
+        ]);
+      },
+    );
   });
 
   append(root, [
     el('h2', {}, 'Start here'),
     el('button', { class: 'card primary', onclick: () => fileInput.click() },
       el('h3', {}, 'Choose a holdings file'),
-      el('p', {}, 'A CSV of what the fund owns. Most fund companies publish one, updated daily.')),
+      el('p', {}, 'A list of what the fund owns, as a CSV or an Excel file. Most fund companies publish one, updated daily.')),
     fileInput,
+    problem,
   ]);
 
   append(root, [
@@ -61,9 +92,9 @@ export function startView(_state: AppState, h: StartHandlers): HTMLElement {
       el('li', {}, 'Find the download link. It is usually labelled CSV, Export, or Download all holdings.'),
       el('li', {}, 'Save it, then choose it above. You do not need to open or edit it first.')),
     el('p', { class: 'quiet' },
-      'If the download is an Excel file rather than a CSV, open it and use Save As to make a CSV. ' +
-      'If a fund publishes only a PDF, this page cannot read it, and that is worth knowing about ' +
-      'the fund.'),
+      'It does not matter whether the download is a CSV or an Excel file — this page reads both, ' +
+      'and you do not need a spreadsheet program to open it first. If a fund publishes only a PDF, ' +
+      'this page cannot read it, and that is worth knowing about the fund.'),
   ]);
 
   append(root, [

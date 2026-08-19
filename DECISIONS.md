@@ -322,12 +322,82 @@ rather than asserted and this becomes a parsing question instead of a manifest o
 
 ---
 
+## Third pass
+
+Settled 19 August 2026, on receiving two holdings files each from State Street, First Trust,
+Dimensional, Invesco, VanEck and Fidelity. **SF-O-02 is closed** — the six issuers ship as
+`examples/mapping_*.json`, and every one of them is a plain index or sector fund, which is the class
+SF-02 says this app is actually about. Vanguard publishes no downloadable holdings file and is out
+of scope until it does.
+
+Five of the six needed nothing but a JSON file, which is FF D-17 working as intended. Two did not,
+and both are recorded here because each qualifies a rule that was written before the evidence
+arrived.
+
+### SF-24 · A mapping may name exchange codes to drop from a ticker — §5.1 qualified, not repealed
+Dimensional writes tickers Bloomberg-style: `DG US` for Dollar General, `TRS US` for TriMas, some
+truncated to `PSKY U`, and 111 of DXUV's 2,037 rows with no code at all. §5.1 says exchange suffixes
+pass through untouched, and for `100 HK` and `285A JP` that is right — they are foreign listings, and
+never matching a US benchmark is the correct answer rather than an error.
+
+This is the case §5.1 did not have in front of it. Read literally, a US value fund overlaps the
+S&P 500 on **five names and 3.12% of its weight**, against **406 names and 66.75%** once the code is
+dropped. Nothing about the fund produced that number; the file's naming convention did.
+
+So `holdings_mapping.ticker_exchange_suffixes` names the codes to drop, and `stripExchangeSuffix`
+runs *before* §5.1 rather than instead of it — `UHAL/B U` becomes `UHAL/B` and then `UHAL.B`. It is
+opt-in per mapping, never a default, and what it did is counted on `HoldingsFile.tickers_shortened`
+and said out loud in the mapper view. A page that quietly rewrites the key it joins on is asking to
+be trusted about something the reader can no longer see.
+
+The line: this is for a file that appends a code to *every* domestic ticker, which is a statement
+about the file's convention. It is never a tool for reaching a match. Stripping `HK` from `100 HK`
+would invent a US holding, and no mapping may do that.
+
+*Reverses if:* an issuer is found writing the same file with and without codes in a way that makes
+the convention unknowable per row, at which point the suffix belongs in the recogniser's evidence as
+a question rather than in the mapping as an answer.
+
+### SF-25 · The core reads .xlsx, and it is the one asynchronous thing in it
+Six of the ten issuer downloads are `.xlsx` — State Street, First Trust and VanEck publish nothing
+else. The previous answer was a sentence in the start view: open it in Excel and use Save As. That
+sentence is a step, and the person in §1 does not have Excel open, may not have Excel at all, and is
+exactly who gives up there.
+
+An `.xlsx` is a zip of XML, and `DecompressionStream` is built into both the browser and Node, so
+`adapters/xlsx.ts` turns one into CSV text with no dependency added (SF-16 holds). Everything past it
+— `parseCsv`, the mappings, the recogniser, `readHoldings` — is unchanged and unaware. That is why it
+is an adapter and not a second format inside the reader.
+
+Decompression is asynchronous, so this is the only `async` function in the core. The pure synchronous
+reader on the far side of it is untouched, and the boundary is one call at the point a file is
+chosen.
+
+Two things it deliberately does not do. It does not apply number formats: First Trust stores `0.1097`
+in a cell formatted `0.00%`, so Excel *displays* 10.97% and its Save As writes that string, while
+this writes `0.1097`. Both read correctly, because §5.4 decides percent-or-fraction from the values
+rather than being told — which is the case that rule exists for, and the reason the First Trust
+mapping states no `weight_unit`. Reimplementing Excel's format language to arrive at the same answer
+would be a large new surface with its own defects. And it does not evaluate formulas; issuer exports
+always carry cached values.
+
+It *does* honour stated row numbers rather than counting the rows present. A spreadsheet omits what
+is empty, and VanEck puts a blank row between its title and its headings: close that gap up and every
+`header_row` below it is off by one. This was found the hard way, by a lossy conversion that shipped
+two wrong `header_row` values before the real reader disagreed with it.
+
+*Reverses if:* an issuer publishes a workbook whose weights are only correct once a number format is
+applied. That is a real possibility and the fix is bounded — percent formats, then currency — but
+nothing in hand needs it, and guessing at it now would be untested code.
+
+---
+
 ## Open
 
 | # | Question | Blocking |
 |---|---|---|
 | ~~SF-O-01~~ | ~~Capture dates of the two Slickcharts snapshots.~~ **Closed by SF-23.** | — |
-| SF-O-02 | Which non-buffer ETF holdings files will be supplied as fixtures? The current five are all buffered funds. | Phase 2 |
+| ~~SF-O-02~~ | ~~Which non-buffer ETF holdings files will be supplied as fixtures?~~ **Closed by the third pass** — two each from State Street, First Trust, Dimensional, Invesco, VanEck and Fidelity. Vanguard publishes none. | — |
 | SF-O-03 | Which 1–4 further benchmarks are wanted, and is their constituent data obtainable in the same form? | Post-v1 |
 | SF-O-04 | Is `second-floor` free on GitHub, and does the family want one org for both floors? | Repo creation |
 | SF-O-05 | Does the report JSON need the fund's own name in it by default, given FF D-02's caution about labelling a real product? | Phase 3 |

@@ -91,6 +91,19 @@ export function mapperView(state: AppState, h: MapperHandlers): HTMLElement {
       ),
     ]);
 
+    // The join key was rewritten before anything was matched. That is the kind
+    // of thing a page must say out loud, not leave the reader to infer from a
+    // ticker that no longer looks like the one in their file.
+    if (file.tickers_shortened > 0) {
+      append(root, [
+        el('p', { class: 'quiet' },
+          `This file writes tickers with a market code after them, like “DG US”. ` +
+          `The code was removed from ${file.tickers_shortened} of them, so “DG US” is read as “DG”. ` +
+          `Without that step almost nothing in this file would line up with the index list, ` +
+          `because the index list writes the same companies without the code.`),
+      ]);
+    }
+
     if (file.holdings.length > 0) {
       append(root, [
         el('p', { class: 'quiet' }, 'The largest few, so you can check they look right:'),
