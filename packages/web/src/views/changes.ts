@@ -1,112 +1,119 @@
 // SPDX-License-Identifier: MIT
 
-import { el, append, copyText } from '../dom.ts';
-import { pct, points, plainDeck, renderLongitudinal, type LongitudinalComparison } from '../shim.ts';
+/**
+ * The three across-time answers, per fund.
+ *
+ * The dates are printed together at the top of each fund, because a change over
+ * three months and the same change over three years are different things, and
+ * the reader is the only one who knows which this is.
+ */
+
+import { el, append, table } from '../dom.ts';
+import { directionTable, directional, plain, type Cell } from '../table.ts';
+import { pct, plainDeck, points, type SectionKey } from '../shim.ts';
 import type { AppState } from '../state.ts';
-import type { SectionKey } from '@second-floor/copy';
+
+const MAX_ROWS = 30;
 
 export interface ChangesHandlers {
   onBack: () => void;
 }
 
-const MAX_ROWS = 30;
-
-function section(key: SectionKey, body: HTMLElement[], absent: boolean): HTMLElement {
-  const copy = plainDeck[key];
-  const root = el('section', {}, el('h2', {}, copy.title));
-  if (absent) {
-    append(root, [el('p', { class: 'quiet' }, copy.whenAbsent)]);
-    return root;
-  }
-  append(root, [el('p', {}, copy.mechanism)]);
-  append(root, body);
-  append(root, [el('p', { class: 'assumption' }, `What would change this: ${copy.whatWouldChangeIt}`)]);
-  return root;
-}
-
-function atTable(rows: { ticker: string; name?: string; weight: number }[], heading: string): HTMLElement {
-  return el('div', { class: 'scroll-x' },
-    el('table', {},
-      el('thead', {}, el('tr', {},
-        el('th', {}, 'Company'),
-        el('th', {}, 'Ticker'),
-        el('th', { class: 'num' }, heading))),
-      el('tbody', {}, ...rows.slice(0, MAX_ROWS).map((r) =>
-        el('tr', {},
-          el('td', {}, r.name ?? '—'),
-          el('td', { class: 'ticker' }, r.ticker),
-          el('td', { class: 'num' }, pct(r.weight)))))));
-}
-
-/** Questions 5, 6 and 7 — what has changed since a report the reader saved. */
-export function changesView(state: AppState, h: ChangesHandlers): HTMLElement {
-  const root = el('div', { class: 'wide' });
-  const c = state.changes as LongitudinalComparison;
-
-  const days = Math.round(
-    (Date.parse(`${c.current_as_of}T00:00:00Z`) - Date.parse(`${c.previous_as_of}T00:00:00Z`)) / 86_400_000,
+function section(key: SectionKey, body: HTMLElement | null, absent = false): HTMLElement {
+  const s = plainDeck[key];
+  const node = el('section');
+  append(node, [el('h3', {}, s.title), el('p', {}, s.mechanism)]);
+  node.appendChild(
+    absent || body === null ? el('p', { class: 'faint' }, s.whenAbsent) : body,
   );
+  node.appendChild(el('p', { class: 'faint' }, `What would change this: ${s.whatWouldChangeIt}`));
+  return node;
+}
 
-  append(root, [
-    el('h1', {}, 'What has changed in this fund'),
-    // Both dates together: a comparison across an interval nobody stated is not
-    // interpretable, and the reader is the only one who knows which they meant.
-    el('p', { class: 'quiet' },
-      `Comparing your saved report from ${c.previous_as_of} against this one from ` +
-      `${c.current_as_of} — ${Math.abs(days)} days apart. Both were measured against the ` +
-      `${c.benchmark_name}.`),
-  ]);
+function days(earlier: string | null, later: string | null): number | null {
+  if (earlier === null || later === null) return null;
+  const a = Date.parse(`${earlier}T00:00:00Z`);
+  const b = Date.parse(`${later}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return Math.round((b - a) / 86_400_000);
+}
 
-  append(root, [
-    section('removed', [
-      el('p', {},
-        `${c.removed.length} ${c.removed.length === 1 ? 'company' : 'companies'} gone, ` +
-        `together ${pct(c.totals.removed_weight)} of the fund as it stood then.`),
-      atTable(c.removed, 'Share it was'),
-    ], c.removed.length === 0),
-  ]);
+export function changesView(state: AppState, h: ChangesHandlers): HTMLElement {
+  const comparison = state.changes!;
+  const root = el('section');
+  append(root, [el('h1', {}, 'What has changed')]);
 
-  append(root, [
-    section('added', [
-      el('p', {},
-        `${c.added.length} ${c.added.length === 1 ? 'company' : 'companies'} new, ` +
-        `together ${pct(c.totals.added_weight)} of the fund now.`),
-      atTable(c.added, 'Share it is now'),
-    ], c.added.length === 0),
-  ]);
+  for (const f of comparison.funds) {
+    const block = el('section', { class: 'fund' });
+    const gap = days(f.previous_as_of, f.current_as_of);
+    append(block, [
+      el('h2', {}, f.label),
+      el(
+        'p',
+        {},
+        f.previous_as_of && f.current_as_of
+          ? `A file from ${f.previous_as_of} against one from ${f.current_as_of}${
+              gap === null ? '' : ` — ${gap} days apart`
+            }.`
+          : 'One of these two files does not say what day it is from, so the gap between them is unknown.',
+      ),
+    ]);
 
-  const movedBody: HTMLElement[] = [
-    el('div', { class: 'scroll-x' },
-      el('table', {},
-        el('thead', {}, el('tr', {},
-          el('th', {}, 'Company'),
-          el('th', {}, 'Ticker'),
-          el('th', { class: 'num' }, 'Was'),
-          el('th', { class: 'num' }, 'Now'),
-          el('th', { class: 'num' }, 'Change'))),
-        el('tbody', {}, ...c.moved.slice(0, MAX_ROWS).map((m) =>
-          el('tr', {},
-            el('td', {}, m.name ?? '—'),
-            el('td', { class: 'ticker' }, m.ticker),
-            el('td', { class: 'num' }, pct(m.weight_previous)),
-            el('td', { class: 'num' }, pct(m.weight_current)),
-            el('td', { class: `num ${m.change > 0 ? 'above' : m.change < 0 ? 'below' : ''}` },
-              points(m.change))))))),
-  ];
-  if (c.unchanged_names > 0) {
-    movedBody.push(el('p', { class: 'faint' },
-      `${c.unchanged_names} ${c.unchanged_names === 1 ? 'company is' : 'companies are'} held at ` +
-      'exactly the same share as before, and are not listed.'));
+    const removed = el('div');
+    if (f.removed.length > 0) {
+      removed.appendChild(
+        table(
+          ['Company', 'Share it had'],
+          f.removed.slice(0, MAX_ROWS).map((r) => [
+            r.name ? `${r.ticker} — ${r.name}` : r.ticker,
+            pct(r.weight),
+          ]),
+        ),
+      );
+    }
+    block.appendChild(section('removed', removed, f.removed.length === 0));
+
+    const added = el('div');
+    if (f.added.length > 0) {
+      added.appendChild(
+        table(
+          ['Company', 'Share it has now'],
+          f.added.slice(0, MAX_ROWS).map((a) => [
+            a.name ? `${a.ticker} — ${a.name}` : a.ticker,
+            pct(a.weight),
+          ]),
+        ),
+      );
+    }
+    block.appendChild(section('added', added, f.added.length === 0));
+
+    const moved = el('div');
+    if (f.moved.length > 0) {
+      const rows: Cell[][] = f.moved.slice(0, MAX_ROWS).map((m) => [
+        plain(m.name ? `${m.ticker} — ${m.name}` : m.ticker),
+        plain(pct(m.weight_previous)),
+        plain(pct(m.weight_current)),
+        // Signed, so the direction survives without the colour (SF-21).
+        directional(points(m.change), m.change),
+      ]);
+      moved.appendChild(directionTable(['Company', 'Was', 'Now', 'Change'], rows));
+    }
+    if (f.unchanged > 0) {
+      moved.appendChild(
+        el(
+          'p',
+          { class: 'faint' },
+          `${f.unchanged} ${f.unchanged === 1 ? 'company is' : 'companies are'} held at exactly the same share as before.`,
+        ),
+      );
+    }
+    block.appendChild(section('moved', moved, f.moved.length === 0 && f.unchanged === 0));
+
+    root.appendChild(block);
   }
-  append(root, [section('moved', movedBody, c.moved.length === 0)]);
 
-  append(root, [
-    el('hr', {}),
-    el('p', {},
-      el('button', { onclick: () => copyText(renderLongitudinal(c)) }, 'Copy as text'),
-      ' ',
-      el('button', { onclick: h.onBack }, 'Back to the report')),
-  ]);
-
+  root.appendChild(
+    el('button', { onclick: () => h.onBack() }, 'Back to the report'),
+  );
   return root;
 }

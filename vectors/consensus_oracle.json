@@ -1,0 +1,681 @@
+{
+  "three_fund": {
+    "funds": [
+      "DOT",
+      "JND",
+      "CCC"
+    ],
+    "tolerance_bp": 0.5,
+    "union_tickers": 5,
+    "held_by_all": 4,
+    "membership": [
+      {
+        "ticker": "DELTA",
+        "missing_from": [
+          "CCC"
+        ],
+        "mean_among_holders": 10.0
+      }
+    ],
+    "by_fund": [
+      {
+        "fund": "DOT",
+        "positions": 5,
+        "basis": "disclosed",
+        "resolution_floor_bp": 0.5
+      },
+      {
+        "fund": "JND",
+        "positions": 5,
+        "basis": "disclosed",
+        "resolution_floor_bp": 0.5
+      },
+      {
+        "fund": "CCC",
+        "positions": 4,
+        "basis": "disclosed",
+        "resolution_floor_bp": 0.5
+      }
+    ],
+    "rows": [
+      {
+        "ticker": "ALPHA",
+        "fund": "CCC",
+        "weight": 31.0,
+        "mean": 30.0,
+        "delta_bp": 100.0,
+        "peer_delta_bp": 150.0,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "ALPHA",
+        "fund": "DOT",
+        "weight": 30.0,
+        "mean": 30.0,
+        "delta_bp": 0.0,
+        "peer_delta_bp": 0.0,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "ALPHA",
+        "fund": "JND",
+        "weight": 29.0,
+        "mean": 30.0,
+        "delta_bp": -100.0,
+        "peer_delta_bp": -150.0,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "BETA",
+        "fund": "CCC",
+        "weight": 24.0,
+        "mean": 25.0,
+        "delta_bp": -100.0,
+        "peer_delta_bp": -150.0,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "BETA",
+        "fund": "DOT",
+        "weight": 25.0,
+        "mean": 25.0,
+        "delta_bp": 0.0,
+        "peer_delta_bp": 0.0,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "BETA",
+        "fund": "JND",
+        "weight": 26.0,
+        "mean": 25.0,
+        "delta_bp": 100.0,
+        "peer_delta_bp": 150.0,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "OMEGA.B",
+        "fund": "CCC",
+        "weight": 19.5,
+        "mean": 20.0,
+        "delta_bp": -50.0,
+        "peer_delta_bp": -75.0,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "OMEGA.B",
+        "fund": "DOT",
+        "weight": 20.0,
+        "mean": 20.0,
+        "delta_bp": 0.0,
+        "peer_delta_bp": 0.0,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "OMEGA.B",
+        "fund": "JND",
+        "weight": 20.5,
+        "mean": 20.0,
+        "delta_bp": 50.0,
+        "peer_delta_bp": 75.0,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "GAMMA",
+        "fund": "CCC",
+        "weight": 25.5,
+        "mean": 18.3333333333,
+        "delta_bp": 716.66666667,
+        "peer_delta_bp": 1075.0,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "GAMMA",
+        "fund": "DOT",
+        "weight": 15.0,
+        "mean": 18.3333333333,
+        "delta_bp": -333.33333333,
+        "peer_delta_bp": -500.0,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "GAMMA",
+        "fund": "JND",
+        "weight": 14.5,
+        "mean": 18.3333333333,
+        "delta_bp": -383.33333333,
+        "peer_delta_bp": -575.0,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "DELTA",
+        "fund": "DOT",
+        "weight": 10.0,
+        "mean": 10.0,
+        "delta_bp": 0.0,
+        "peer_delta_bp": 0.0,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "DELTA",
+        "fund": "JND",
+        "weight": 10.0,
+        "mean": 10.0,
+        "delta_bp": 0.0,
+        "peer_delta_bp": 0.0,
+        "classification": "TRUE"
+      }
+    ]
+  },
+  "clean_pair": {
+    "funds": [
+      "CLN",
+      "STK"
+    ],
+    "tolerance_bp": 0.5,
+    "union_tickers": 20,
+    "held_by_all": 8,
+    "membership": [
+      {
+        "ticker": "IOTA",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 4.2682926829
+      },
+      {
+        "ticker": "KAPPA",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 3.9634146341
+      },
+      {
+        "ticker": "LAMBDA",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 3.3536585366
+      },
+      {
+        "ticker": "MU",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 3.0487804878
+      },
+      {
+        "ticker": "NU",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 2.743902439
+      },
+      {
+        "ticker": "XI",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 2.4390243902
+      },
+      {
+        "ticker": "OMICRN",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 2.1341463415
+      },
+      {
+        "ticker": "PI",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 1.8292682927
+      },
+      {
+        "ticker": "RHO",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 1.5243902439
+      },
+      {
+        "ticker": "SIGMA",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 1.2195121951
+      },
+      {
+        "ticker": "TAU",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 0.9146341463
+      },
+      {
+        "ticker": "UPSILN",
+        "missing_from": [
+          "STK"
+        ],
+        "mean_among_holders": 0.6097560976
+      }
+    ],
+    "by_fund": [
+      {
+        "fund": "CLN",
+        "positions": 20,
+        "basis": "market_value",
+        "resolution_floor_bp": 0.0
+      },
+      {
+        "fund": "STK",
+        "positions": 8,
+        "basis": "disclosed",
+        "resolution_floor_bp": 0.5
+      }
+    ],
+    "rows": [
+      {
+        "ticker": "ALPHA",
+        "fund": "CLN",
+        "weight": 15.243902439,
+        "mean": 19.0388727282,
+        "delta_bp": -379.49702892,
+        "peer_delta_bp": -758.99405783,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "ALPHA",
+        "fund": "STK",
+        "weight": 22.8338430173,
+        "mean": 19.0388727282,
+        "delta_bp": 379.49702892,
+        "peer_delta_bp": 758.99405783,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "BETA",
+        "fund": "CLN",
+        "weight": 12.5,
+        "mean": 15.4752803262,
+        "delta_bp": -297.52803262,
+        "peer_delta_bp": -595.05606524,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "BETA",
+        "fund": "STK",
+        "weight": 18.4505606524,
+        "mean": 15.4752803262,
+        "delta_bp": 297.52803262,
+        "peer_delta_bp": 595.05606524,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "GAMMA",
+        "fund": "CLN",
+        "weight": 10.6707317073,
+        "mean": 13.1335309913,
+        "delta_bp": -246.2799284,
+        "peer_delta_bp": -492.55985679,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "GAMMA",
+        "fund": "STK",
+        "weight": 15.5963302752,
+        "mean": 13.1335309913,
+        "delta_bp": 246.2799284,
+        "peer_delta_bp": 492.55985679,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "DELTA",
+        "fund": "CLN",
+        "weight": 8.5365853659,
+        "mean": 10.6903110316,
+        "delta_bp": -215.37256657,
+        "peer_delta_bp": -430.74513314,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "DELTA",
+        "fund": "STK",
+        "weight": 12.8440366972,
+        "mean": 10.6903110316,
+        "delta_bp": 215.37256657,
+        "peer_delta_bp": 430.74513314,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "EPSILN",
+        "fund": "CLN",
+        "weight": 7.9268292683,
+        "mean": 9.2641281917,
+        "delta_bp": -133.72989234,
+        "peer_delta_bp": -267.45978469,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "EPSILN",
+        "fund": "STK",
+        "weight": 10.6014271152,
+        "mean": 9.2641281917,
+        "delta_bp": 133.72989234,
+        "peer_delta_bp": 267.45978469,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "ZETA",
+        "fund": "CLN",
+        "weight": 6.4024390244,
+        "mean": 7.3806282788,
+        "delta_bp": -97.81892544,
+        "peer_delta_bp": -195.63785087,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "ZETA",
+        "fund": "STK",
+        "weight": 8.3588175331,
+        "mean": 7.3806282788,
+        "delta_bp": 97.81892544,
+        "peer_delta_bp": 195.63785087,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "ETA",
+        "fund": "CLN",
+        "weight": 5.7926829268,
+        "mean": 6.4131610353,
+        "delta_bp": -62.04781085,
+        "peer_delta_bp": -124.09562169,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "ETA",
+        "fund": "STK",
+        "weight": 7.0336391437,
+        "mean": 6.4131610353,
+        "delta_bp": 62.04781085,
+        "peer_delta_bp": 124.09562169,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "THETA",
+        "fund": "CLN",
+        "weight": 4.8780487805,
+        "mean": 4.5796971731,
+        "delta_bp": 29.83516074,
+        "peer_delta_bp": 59.67032147,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "THETA",
+        "fund": "STK",
+        "weight": 4.2813455657,
+        "mean": 4.5796971731,
+        "delta_bp": -29.83516074,
+        "peer_delta_bp": -59.67032147,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "IOTA",
+        "fund": "CLN",
+        "weight": 4.2682926829,
+        "mean": 4.2682926829,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "KAPPA",
+        "fund": "CLN",
+        "weight": 3.9634146341,
+        "mean": 3.9634146341,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "LAMBDA",
+        "fund": "CLN",
+        "weight": 3.3536585366,
+        "mean": 3.3536585366,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "MU",
+        "fund": "CLN",
+        "weight": 3.0487804878,
+        "mean": 3.0487804878,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "NU",
+        "fund": "CLN",
+        "weight": 2.743902439,
+        "mean": 2.743902439,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "XI",
+        "fund": "CLN",
+        "weight": 2.4390243902,
+        "mean": 2.4390243902,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "OMICRN",
+        "fund": "CLN",
+        "weight": 2.1341463415,
+        "mean": 2.1341463415,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "PI",
+        "fund": "CLN",
+        "weight": 1.8292682927,
+        "mean": 1.8292682927,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "RHO",
+        "fund": "CLN",
+        "weight": 1.5243902439,
+        "mean": 1.5243902439,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "SIGMA",
+        "fund": "CLN",
+        "weight": 1.2195121951,
+        "mean": 1.2195121951,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "TAU",
+        "fund": "CLN",
+        "weight": 0.9146341463,
+        "mean": 0.9146341463,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "UPSILN",
+        "fund": "CLN",
+        "weight": 0.6097560976,
+        "mean": 0.6097560976,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      }
+    ]
+  },
+  "issuer_pair": {
+    "funds": [
+      "ISHQ1",
+      "ISHQ2"
+    ],
+    "tolerance_bp": 0.05,
+    "union_tickers": 7,
+    "held_by_all": 5,
+    "membership": [
+      {
+        "ticker": "NVDA",
+        "missing_from": [
+          "ISHQ1"
+        ],
+        "mean_among_holders": 15.3452685422
+      },
+      {
+        "ticker": "ZZTOP",
+        "missing_from": [
+          "ISHQ2"
+        ],
+        "mean_among_holders": 8.0971659919
+      }
+    ],
+    "by_fund": [
+      {
+        "fund": "ISHQ1",
+        "positions": 6,
+        "basis": "market_value",
+        "resolution_floor_bp": 0.0
+      },
+      {
+        "fund": "ISHQ2",
+        "positions": 6,
+        "basis": "market_value",
+        "resolution_floor_bp": 0.0
+      }
+    ],
+    "rows": [
+      {
+        "ticker": "AAPL",
+        "fund": "ISHQ1",
+        "weight": 30.3643724696,
+        "mean": 28.4814189714,
+        "delta_bp": 188.29534982,
+        "peer_delta_bp": 376.59069965,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "AAPL",
+        "fund": "ISHQ2",
+        "weight": 26.5984654731,
+        "mean": 28.4814189714,
+        "delta_bp": -188.29534982,
+        "peer_delta_bp": -376.59069965,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "MSFT",
+        "fund": "ISHQ1",
+        "weight": 25.3036437247,
+        "mean": 25.4395456475,
+        "delta_bp": -13.59019228,
+        "peer_delta_bp": -27.18038456,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "MSFT",
+        "fund": "ISHQ2",
+        "weight": 25.5754475703,
+        "mean": 25.4395456475,
+        "delta_bp": 13.59019228,
+        "peer_delta_bp": 27.18038456,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "BRK.B",
+        "fund": "ISHQ1",
+        "weight": 20.2429149798,
+        "mean": 20.351636518,
+        "delta_bp": -10.87215383,
+        "peer_delta_bp": -21.74430765,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "BRK.B",
+        "fund": "ISHQ2",
+        "weight": 20.4603580563,
+        "mean": 20.351636518,
+        "delta_bp": 10.87215383,
+        "peer_delta_bp": 21.74430765,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "NVDA",
+        "fund": "ISHQ2",
+        "weight": 15.3452685422,
+        "mean": 15.3452685422,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "XOM",
+        "fund": "ISHQ1",
+        "weight": 15.1821862348,
+        "mean": 13.2176915829,
+        "delta_bp": 196.44946519,
+        "peer_delta_bp": 392.89893039,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "XOM",
+        "fund": "ISHQ2",
+        "weight": 11.2531969309,
+        "mean": 13.2176915829,
+        "delta_bp": -196.44946519,
+        "peer_delta_bp": -392.89893039,
+        "classification": "UNDER"
+      },
+      {
+        "ticker": "ZZTOP",
+        "fund": "ISHQ1",
+        "weight": 8.0971659919,
+        "mean": 8.0971659919,
+        "delta_bp": 0.0,
+        "peer_delta_bp": null,
+        "classification": "TRUE"
+      },
+      {
+        "ticker": "IVVUSFLEX",
+        "fund": "ISHQ1",
+        "weight": 0.8097165992,
+        "mean": 0.7884900132,
+        "delta_bp": 2.1226586,
+        "peer_delta_bp": 4.24531721,
+        "classification": "OVER"
+      },
+      {
+        "ticker": "IVVUSFLEX",
+        "fund": "ISHQ2",
+        "weight": 0.7672634271,
+        "mean": 0.7884900132,
+        "delta_bp": -2.1226586,
+        "peer_delta_bp": -4.24531721,
+        "classification": "UNDER"
+      }
+    ]
+  }
+}

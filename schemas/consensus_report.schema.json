@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://second-floor.dev/schemas/0.2/consensus_report.schema.json",
+  "title": "Consensus report",
+  "description": "The primary artifact. A set of funds measured against itself: for each ticker the cross-fund mean weight is the reference, and every fund is scored against it. There is no privileged benchmark — a benchmark, in this model, is simply a fund the reader chose to include. This is what the app computes and what the reader downloads; the page is one rendering of it. Below 1.0 the MINOR is the compatibility axis, so a 0.1.x reader refuses 0.2.x and the reverse: every 0.x document shares major 0, and a major-only check would be vacuous.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "funds",
+    "totals",
+    "consensus",
+    "membership",
+    "focus_tickers",
+    "excluded",
+    "remaps",
+    "date_alignment",
+    "warnings",
+    "blockers"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "generated_at": { "type": "string", "minLength": 1 },
+    "funds": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Two funds is the minimum the method means anything for. At two, every difference is the gap between the pair split between them and the group has no opinion of its own — which the report says out loud rather than leaving to be inferred.",
+      "items": { "$ref": "#/$defs/fundSummary" }
+    },
+    "totals": { "$ref": "#/$defs/totals" },
+    "consensus": {
+      "type": "array",
+      "description": "Every ticker any fund holds, with each fund measured against the group. Required and complete: the across-time questions read a previous report's per-fund weights, so a report carrying only the membership list cannot answer them next quarter.",
+      "items": { "$ref": "#/$defs/tickerConsensus" }
+    },
+    "membership": {
+      "type": "array",
+      "description": "Tickers at least one fund does not hold. Leads the report, ahead of any weight difference: a name only some funds hold is either a real construction difference or a data problem, and both matter more.",
+      "items": { "$ref": "#/$defs/membershipException" }
+    },
+    "focus_tickers": { "type": "array", "items": { "type": "string" } },
+    "excluded": {
+      "type": "array",
+      "description": "Every row set aside before the weights were scaled, with the reason. Not padding: a fund whose equity rows sum to 82% has had a large adjustment applied, and the reader is owed the other 18%.",
+      "items": { "$ref": "#/$defs/excludedRow" }
+    },
+    "remaps": {
+      "type": "array",
+      "description": "Tickers rewritten to match another fund's spelling of the same security. Recorded rather than applied invisibly — a page that quietly rewrites the key it joins on is asking to be trusted about something the reader can no longer see.",
+      "items": { "$ref": "#/$defs/remap" }
+    },
+    "date_alignment": {
+      "type": "array",
+      "description": "Pairwise implied-price agreement. A share has one closing price on one day, so funds whose files are from the same day must imply the same prices; a systematic gap says the files are from different days whatever they are labelled. Needs no external price source.",
+      "items": { "$ref": "#/$defs/dateAlignmentPair" }
+    },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "blockers": { "type": "array", "items": { "$ref": "#/$defs/blocker" } }
+  },
+  "$defs": {
+    "fundSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "label", "as_of", "as_of_source", "basis", "basis_column",
+        "disclosed_decimals", "resolution_floor_bp", "positions", "raw_weight_sum",
+        "rows_read", "rows_excluded", "excluded_weight", "duplicates_folded",
+        "tickers_shortened", "mapping_name", "header_row", "blocks_found"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "source_filename": { "type": "string" },
+        "as_of": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "as_of_source": {
+          "enum": ["stated", "labelled", "preamble", "filename", "unknown"],
+          "description": "Where the date came from, because a date read off an unlabelled preamble line is a weaker claim than one the file labelled, and a date read off a file name is weaker still."
+        },
+        "basis": {
+          "enum": ["market_value", "disclosed"],
+          "description": "Issuers disclose percentages rounded to about two places, flooring resolution at roughly half a basis point. A market-value column carries full precision and is preferred where present. Mixing bases across funds is a warning, not an error — the funds are not on the same ruler, and the reader should see that said rather than be refused a report."
+        },
+        "basis_column": { "type": "string" },
+        "disclosed_decimals": { "type": ["integer", "null"], "minimum": 0 },
+        "resolution_floor_bp": { "type": "number", "minimum": 0 },
+        "positions": { "type": "integer", "minimum": 0 },
+        "raw_weight_sum": {
+          "type": "number",
+          "description": "Before scaling. The honest signal that scaling did something."
+        },
+        "rows_read": { "type": "integer", "minimum": 0 },
+        "rows_excluded": { "type": "integer", "minimum": 0 },
+        "excluded_weight": { "type": "number" },
+        "duplicates_folded": { "type": "integer", "minimum": 0 },
+        "tickers_shortened": { "type": "integer", "minimum": 0 },
+        "mapping_name": { "type": "string" },
+        "header_row": { "type": "integer", "minimum": 0 },
+        "blocks_found": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fund_count", "union_tickers", "held_by_all", "membership_exceptions",
+        "tolerance_bp", "tolerance_source", "resolution_floor_bp", "as_of_min", "as_of_max"
+      ],
+      "properties": {
+        "fund_count": { "type": "integer", "minimum": 0 },
+        "union_tickers": { "type": "integer", "minimum": 0 },
+        "held_by_all": { "type": "integer", "minimum": 0 },
+        "membership_exceptions": { "type": "integer", "minimum": 0 },
+        "tolerance_bp": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Half-width of the band inside which a difference is treated as no difference. Defaults to the coarsest resolution among the funds: a comparison is only as fine as its bluntest instrument."
+        },
+        "tolerance_source": { "enum": ["explicit", "computed"] },
+        "resolution_floor_bp": { "type": "number", "minimum": 0 },
+        "as_of_min": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "as_of_max": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    },
+    "tickerConsensus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticker", "mean_weight", "median_weight", "held_by", "missing_from", "rows"],
+      "properties": {
+        "ticker": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "mean_weight": {
+          "type": "number",
+          "description": "Taken over the funds that HOLD the ticker, never over all of them. Counting an absent name as a zero weight would drag the mean down and make every other fund look as though it held too much, turning one membership gap into N-1 phantom anomalies."
+        },
+        "median_weight": { "type": "number" },
+        "held_by": { "type": "array", "items": { "type": "string" } },
+        "missing_from": { "type": "array", "items": { "type": "string" } },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/consensusRow" } }
+      }
+    },
+    "consensusRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fund_id", "weight", "delta_bp", "peer_delta_bp", "delta_pct_of_mean", "verdict"],
+      "properties": {
+        "fund_id": { "type": "string", "minLength": 1 },
+        "weight": { "type": ["number", "null"] },
+        "delta_bp": {
+          "type": ["number", "null"],
+          "description": "Against a mean that includes this fund, so it is damped when funds are few."
+        },
+        "peer_delta_bp": {
+          "type": ["number", "null"],
+          "description": "Against the mean of the OTHER holders. The column to read when asking whether one fund stands out, and the key the deviations are ranked on. Exactly delta_bp * n / (n - 1) over the holders."
+        },
+        "delta_pct_of_mean": { "type": ["number", "null"] },
+        "verdict": {
+          "enum": ["above", "below", "in_line", "absent"],
+          "description": "Deliberately not the specialist words. 'Overweight' is neutral to a specialist and sounds like a diagnosis to the reader this is built for, and the app measures rather than judges. 'absent' is kept apart from the other three because not holding a name is a membership fact, not a weight of zero."
+        }
+      }
+    },
+    "membershipException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticker", "held_by", "missing_from", "mean_weight_among_holders"],
+      "properties": {
+        "ticker": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "held_by": { "type": "array", "items": { "type": "string" } },
+        "missing_from": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "mean_weight_among_holders": { "type": "number" }
+      }
+    },
+    "excludedRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identifier", "reason", "weight_raw"],
+      "properties": {
+        "identifier": { "type": "string" },
+        "name": { "type": "string" },
+        "reason": {
+          "enum": [
+            "option", "cash", "money_market", "future", "currency", "swap", "bond",
+            "no_ticker", "no_weight", "other_non_equity", "not_a_holding",
+            "cash_placeholder_ticker", "non_symbol_identifier", "cash_collateral",
+            "net_other_assets", "cash_fund", "cash_equivalent", "derivative",
+            "accrual", "margin", "contra_line", "unusable_ticker"
+          ]
+        },
+        "weight_raw": { "type": ["number", "null"] }
+      }
+    },
+    "remap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fund_id", "from", "to"],
+      "properties": {
+        "fund_id": { "type": "string" },
+        "from": { "type": "string" },
+        "to": { "type": "string" }
+      }
+    },
+    "dateAlignmentPair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fund_a", "fund_b", "names_compared", "median_price_gap_pct",
+        "dispersion_pct", "pct_within_tolerance", "same_date"
+      ],
+      "properties": {
+        "fund_a": { "type": "string" },
+        "fund_b": { "type": "string" },
+        "names_compared": { "type": "integer", "minimum": 0 },
+        "median_price_gap_pct": { "type": "number" },
+        "dispersion_pct": { "type": "number" },
+        "pct_within_tolerance": { "type": "number" },
+        "same_date": { "type": "boolean" }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "description": "Something worth telling the reader that does not stop the report. A blocker means a figure cannot be produced; a warning means it was produced and something about it needs saying.",
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "subjects": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "remedy"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "remedy": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required, not optional. 'What would make this different' is the half a hurried implementation drops and the half a non-specialist needs, so a blocker with no remedy is a dead end."
+        },
+        "subjects": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

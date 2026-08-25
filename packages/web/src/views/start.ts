@@ -1,117 +1,152 @@
 // SPDX-License-Identifier: MIT
 
+/**
+ * The intake.
+ *
+ * v1 asked for one file and offered a dropdown of two indices. v2 has no
+ * indices, so this view's job is different: it has to explain, before anyone
+ * has clicked anything, that the reader brings every fund themselves —
+ * including the one they mean to use as a reference point. That is the single
+ * thing most likely to lose someone, and it is the first thing said.
+ */
+
 import { el, append } from '../dom.ts';
-import { XlsxError, looksLikeXlsx, xlsxToCsv } from '../shim.ts';
-import type { AppState } from '../state.ts';
+import { looksLikeXlsx, XlsxError, xlsxToCsv } from '../shim.ts';
 
 export interface StartHandlers {
-  onCsv: (text: string, filename: string) => void;
+  onFile: (text: string, filename: string) => void;
+  onTutorial: () => void;
   onGuide: () => void;
 }
 
 /**
- * Turn whatever was chosen into CSV text.
+ * Turn a chosen file into text.
  *
- * Which format a file is, is decided by its first four bytes rather than by its
- * name. People rename downloads, and a `.csv` that is really a spreadsheet is a
- * thing that happens; being wrong about it here would show the reader a page of
- * zip header instead of their fund.
+ * Dispatches on the file's **bytes**, not on its name. A `.csv` that is really
+ * a spreadsheet is a thing people produce by renaming, and a `.xls` — the old
+ * binary format, which this cannot read — has a different signature entirely
+ * and should be told apart from one it can.
  */
-async function textOfChosenFile(file: File): Promise<string> {
+export async function textOfChosenFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (looksLikeXlsx(bytes)) return xlsxToCsv(bytes);
-  return new TextDecoder().decode(bytes);
+  return looksLikeXlsx(bytes) ? xlsxToCsv(bytes) : new TextDecoder().decode(bytes);
 }
 
-/**
- * The intake view.
- *
- * The instructions for getting a holdings file are here, at the moment they are
- * needed, rather than in a README the reader would never open (SF-22). They
- * describe the path rather than linking it, because issuer URLs rot and a
- * broken link table is a worse first impression than no link at all (FF D-32).
- */
-export function startView(_state: AppState, h: StartHandlers): HTMLElement {
-  const root = el('div', {});
+/** A hidden file input, clicked by a visible button. Used by several views. */
+export function filePicker(
+  accept: string,
+  onChosen: (file: File) => void,
+): HTMLInputElement {
+  const input = el('input', { type: 'file' }) as HTMLInputElement;
+  // `accept` is not in the vendored dom.ts's attribute list, and that file is
+  // not edited in place (SF-17). Set directly; it is a hint to the file chooser
+  // and never a filter this page relies on.
+  input.setAttribute('accept', accept);
+  input.style.display = 'none';
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    if (file) onChosen(file);
+    input.value = '';
+  });
+  return input;
+}
 
-  append(root, [
-    el('p', { class: 'lede' },
-      'You own a fund, or someone has recommended one. It is measured against an index — the ' +
-      'S&P 500, say. This page puts the fund’s actual holdings next to that index and shows you ' +
-      'exactly where the two differ.'),
-    el('p', { class: 'quiet' },
-      'Nothing is uploaded. The file you choose is read here, inside your own browser, and there ' +
-      'is no server for it to go to.'),
-  ]);
+export function startView(h: StartHandlers): HTMLElement {
+  const root = el('section');
 
-  // Where a problem with the chosen file is said, in the place the reader just
-  // acted (INV-2: never a cause without a remedy).
-  const problem = el('div', {});
-
-  const fileInput = el('input', { type: 'file' });
-  fileInput.setAttribute('accept', '.csv,.xlsx,text/csv');
-  fileInput.style.display = 'none';
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    void textOfChosenFile(file).then(
-      (text) => h.onCsv(text, file.name),
-      (error: unknown) => {
+  const picker = filePicker('.csv,.xlsx,.txt,text/csv', (file) => {
+    void (async () => {
+      try {
+        h.onFile(await textOfChosenFile(file), file.name);
+      } catch (error) {
+        const problem = el('div', { class: 'blocker' });
         append(problem, [
-          el('div', { class: 'blocker' },
-            el('p', {}, error instanceof XlsxError
-              ? error.message
-              : 'That file could not be read.'),
-            el('p', { class: 'remedy' },
-              'Try the CSV version if the fund’s page offers one. If the download is a PDF, ' +
-              'this page cannot read it, and that is worth knowing about the fund.')),
+          el(
+            'p',
+            {},
+            error instanceof XlsxError ? error.message : 'That file could not be read.',
+          ),
+          el(
+            'p',
+            {},
+            'Look on the fund’s page for a Download or Export button, and save what it gives you. A page showing holdings on screen is not the same as the file behind it.',
+          ),
         ]);
-      },
-    );
+        root.appendChild(problem);
+      }
+    })();
   });
 
   append(root, [
-    el('h2', {}, 'Start here'),
-    el('button', { class: 'card primary', onclick: () => fileInput.click() },
-      el('h3', {}, 'Choose a holdings file'),
-      el('p', {}, 'A list of what the fund owns, as a CSV or an Excel file. Most fund companies publish one, updated daily.')),
-    fileInput,
-    problem,
-  ]);
-
-  append(root, [
-    el('h2', {}, 'How to find that file'),
-    el('p', {},
-      'Fund companies are required to publish what they hold, and nearly all of them put it on ' +
-      'the fund’s own web page as a spreadsheet you can download. The wording differs between ' +
-      'companies, but the path is almost always the same:'),
-    el('ol', {},
-      el('li', {}, 'Search for the fund by its ticker — the short code, like IVV or SPY — plus the word “holdings”.'),
-      el('li', {}, 'Open the fund’s page on the company’s own site, not a news or broker site.'),
-      el('li', {}, 'Look for a tab or heading called Holdings, Portfolio, or Full Holdings.'),
-      el('li', {}, 'Find the download link. It is usually labelled CSV, Export, or Download all holdings.'),
-      el('li', {}, 'Save it, then choose it above. You do not need to open or edit it first.')),
-    el('p', { class: 'quiet' },
-      'It does not matter whether the download is a CSV or an Excel file — this page reads both, ' +
-      'and you do not need a spreadsheet program to open it first. If a fund publishes only a PDF, ' +
-      'this page cannot read it, and that is worth knowing about the fund.'),
-  ]);
-
-  append(root, [
-    el('h2', {}, 'What this does not do'),
-    el('ul', { class: 'quiet' },
-      el('li', {}, 'It does not tell you what to buy, sell, or hold. It has no opinion about any fund.'),
-      el('li', {}, 'It does not rank funds or score them.'),
-      el('li', {}, 'It does not fetch anything or watch anything. It runs when you give it a file, and then stops.'),
-      el('li', {}, 'It does not predict. Every number here is arithmetic on two lists as they stood on two stated days.'),
-      el('li', {}, 'It does not look inside a fund that another fund holds. If your fund owns one big fund, this page tells you that and stops there.')),
-  ]);
-
-  append(root, [
-    el('p', {},
-      el('button', { onclick: h.onGuide }, 'Read more about how to use this'),
+    el(
+      'p',
+      { class: 'lede' },
+      'Give this page two or more funds and it will show you where they part company: what one holds that another does not, and where one puts noticeably more or less of its money than the rest.',
+    ),
+    el(
+      'p',
+      {},
+      'There is no index built in. You bring every fund yourself, including the well-known one you want to measure the others against — which is just another holdings file, downloaded the same way. Nothing is uploaded anywhere; the files are read here, on your own machine, and this page makes no connection to anything once it has loaded.',
+    ),
+    picker,
+    el('button', { class: 'card primary', onclick: () => picker.click() }, 'Add a fund'),
+    el(
+      'p',
+      { class: 'faint' },
+      'A CSV or a spreadsheet, as the fund’s own site publishes it. Nothing needs converting first.',
+    ),
+    el(
+      'button',
+      { class: 'card', onclick: () => h.onTutorial() },
+      'I have never downloaded one of these before',
     ),
   ]);
+
+  const how = el('section');
+  append(how, [
+    el('h2', {}, 'How to find that file'),
+    el(
+      'p',
+      {},
+      'Every company that runs an ETF publishes what it holds, free and without an account, usually every day. The route is the same almost everywhere:',
+    ),
+  ]);
+  const steps = el('ol');
+  for (const step of [
+    'Search for the fund’s four-letter symbol and the word holdings, or go to the site of the company that runs it.',
+    'Open the fund’s own page — not a news page or a broker’s page about it.',
+    'Find the tab called Holdings, or sometimes Portfolio.',
+    'Look for a Download or an Export link near that table.',
+    'Save what it gives you. That is the file this page wants.',
+  ]) {
+    steps.appendChild(el('li', {}, step));
+  }
+  how.appendChild(steps);
+  append(how, [
+    el(
+      'p',
+      {},
+      'The links are not printed here on purpose. Fund companies move their pages often, and a page of links that no longer work is worse than none at all — the route above has outlasted every redesign so far.',
+    ),
+  ]);
+  root.appendChild(how);
+
+  const not = el('section');
+  append(not, [el('h2', {}, 'What this does not do')]);
+  const list = el('ul');
+  for (const item of [
+    'It does not tell you what to buy, sell or hold, and it does not rank anything.',
+    'It does not say any fund is right and the others wrong. It says how they differ from each other.',
+    'It does not know anything about prices, or about how any of these funds has done.',
+    'It does not send your files anywhere. There is nowhere for them to go.',
+  ]) {
+    list.appendChild(el('li', {}, item));
+  }
+  not.appendChild(list);
+  not.appendChild(
+    el('button', { class: 'card', onclick: () => h.onGuide() }, 'What the words mean'),
+  );
+  root.appendChild(not);
 
   return root;
 }

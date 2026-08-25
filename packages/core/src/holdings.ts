@@ -11,7 +11,7 @@
 
 import { parseCsv, parseNumber, type CsvTable } from './adapters/csv.ts';
 import { parseOptionName } from './adapters/optionNames.ts';
-import { canonicalTicker, isUsableTicker, stripExchangeSuffix } from './tickers.ts';
+import { canonicalTicker, isReadableIdentifier, stripExchangeSuffix } from './tickers.ts';
 import { fsum } from './sum.ts';
 import { BLOCKERS, type Blocker } from './diagnostics.ts';
 import type {
@@ -291,7 +291,7 @@ export function readHoldings(
     // is blank on those rows too, and a blank asset class would otherwise send
     // a legal disclaimer into the excluded-holdings ledger as though the fund
     // held it.
-    if (!isUsableTicker(key) && weight === null) {
+    if (!isReadableIdentifier(key) && weight === null) {
       return { row: excludedAs('not_a_holding'), ticker: '', name, weight: null, account };
     }
 
@@ -346,7 +346,7 @@ export function readHoldings(
 
     // INV-4: the join key is the canonical ticker and nothing else. A row with
     // no usable one cannot be compared, and is disclosed rather than dropped.
-    if (!isUsableTicker(s.ticker)) {
+    if (!isReadableIdentifier(s.ticker)) {
       unreadable.push({
         identifier: s.ticker === '' ? s.name : s.ticker,
         ...(s.name !== '' ? { name: s.name } : {}),

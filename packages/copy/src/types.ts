@@ -3,38 +3,43 @@
 /**
  * The deck typing.
  *
- * `Deck` is a record over every question, so adding a question without adding
- * its copy fails compilation rather than shipping a blank section. First Floor's
+ * `Deck` is a record over every section, so adding a section without adding its
+ * copy fails compilation rather than shipping a blank heading. First Floor's
  * pattern, and the reason its report never has an unexplained figure in it.
  */
 
-/** One voice at v1 (SF-20). The type stays so a second is a data addition. */
+/** One voice. The type stays so a second is a data addition, not a refactor. */
 export type Voice = 'plain';
 
 /**
- * The seven questions (SF-01), plus the two framing sections every report
- * carries. Keys are stable — they appear in the rendered anchor links.
+ * The sections of the report, plus the three across-time ones.
+ *
+ * Keys are stable — they appear in the rendered anchor links. `membership`
+ * comes first among the findings on purpose: a name only some of the funds
+ * hold is a better question than any difference in weighting, so it leads.
  */
 export type SectionKey =
   | 'overview'
-  | 'fund_only'
-  | 'benchmark_only'
-  | 'shared'
-  | 'weight_differences'
+  | 'membership'
+  | 'deviations'
+  | 'matrix'
+  | 'fund_summary'
+  | 'focus'
+  | 'excluded'
+  | 'diagnostics'
   | 'removed'
   | 'added'
-  | 'moved'
-  | 'excluded';
+  | 'moved';
 
 export interface Section {
   /**
    * The heading, written as the question the reader is asking, in their words.
-   * Not a technical label (§8).
+   * Not a technical label.
    */
   title: string;
   /**
    * What this section is and how the number was arrived at. Mechanism, never a
-   * verdict (§7).
+   * verdict.
    */
   mechanism: string;
   /** What would make this section come out differently. */

@@ -1,0 +1,17 @@
+Example Core Equity Fund
+Holdings as of, 2026-08-20
+Ticker,Name,Weight (%)
+FEEDER,Example Core Equity Feeder,97.20
+USD,Cash Account,2.80
+
+Look-through holdings
+Ticker,Name,Weight (%)
+ALPHA,Alpha Industries Inc,22.40
+BETA,Beta Manufacturing Co,18.10
+GAMMA,Gamma Chemical Corp,15.30
+DELTA,Delta Logistics Ltd,12.60
+EPSILN,Epsilon Foods Inc,10.40
+ZETA,Zeta Energy Corp,8.20
+ETA,Eta Retail Group,6.90
+THETA,Theta Insurance Co,4.20
+NET OTHER ASSETS,Net Other Assets,1.90

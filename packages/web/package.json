@@ -1,6 +1,6 @@
 {
   "name": "@second-floor/web",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "description": "The static page. Reads files in-browser. No backend, no network calls after load.",
   "license": "MIT",

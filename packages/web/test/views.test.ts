@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 //
-// Phase 6 gate (AGENTS.md §6), the half a browser is not needed for.
+// Phase H, the half a browser is not needed for.
 //
-// The page's job is to render seven sections without throwing on the awkward
-// cases — a fund holding one other fund, every row excluded, a blocked figure,
-// a refused report pair — and that is worth checking on every commit rather
-// than by opening a browser.
+// The page's job is to render every section without throwing on the awkward
+// cases — a fund nothing could be read from, a set with no membership
+// exceptions, a refused report pair — and that is worth checking on every
+// commit rather than by opening a browser.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,20 +13,22 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { installDom, type FakeElement } from './dom-shim.ts';
+import { carriesDirectionInText, directional, directionTable, plain } from '../src/table.ts';
 
-// The synthetic look-alikes (FF D-31, §9), not the reference tree — so a fresh
-// clone runs the whole suite rather than skipping the half that matters.
+// The synthetic look-alikes, not the reference tree — so a fresh clone runs the
+// whole suite rather than skipping the half that matters.
 const FIXTURES = join(import.meta.dirname, '../../../fixtures');
+const fixture = (name: string): string => readFileSync(join(FIXTURES, name), 'utf8');
 
 /**
  * The views import `../dom.ts`, which touches `document` at call time rather
- * than import time, so the shim must be installed before the view runs but the
+ * than at import time, so the shim must be installed before a view runs but the
  * modules can be imported normally.
  */
-async function withDom<T>(fn: (root: FakeElement) => Promise<T> | T): Promise<T> {
+async function withDom<T>(fn: () => Promise<T> | T): Promise<T> {
   const dom = installDom();
   try {
-    return await fn(dom.root);
+    return await fn();
   } finally {
     dom.uninstall();
   }
@@ -34,255 +36,388 @@ async function withDom<T>(fn: (root: FakeElement) => Promise<T> | T): Promise<T>
 
 const text = (node: FakeElement): string => node.textContent;
 
-async function buildState(file: string, mappingName: string, benchmark = 'sp500') {
-  const { readHoldings, buildReport, benchmarkById, SHIPPED_MAPPINGS } = await import('@second-floor/core');
-  const mapping = SHIPPED_MAPPINGS.find((m) => m.name === mappingName)!;
-  const read = readHoldings(readFileSync(join(FIXTURES, file), 'utf8'), mapping, { account: null });
-  const built = buildReport({
-    file: read,
-    benchmark: benchmarkById(benchmark)!,
-    as_of: '2026-08-14',
-    generated_at: '2026-08-18T00:00:00.000Z',
-  });
-  const { initialState } = await import('../src/state.ts');
+async function stateFor(files: readonly [string, string][], focus = '') {
+  const { initialState, addFund, computeReport } = await import('../src/state.ts');
   const state = initialState();
-  state.file = read;
-  state.mapping = mapping;
-  state.benchmarkId = benchmark;
-  state.report = built.document;
-  state.assumptions = built.assumptions;
+  for (const [id, file] of files) {
+    const entry = addFund(state, fixture(file), file);
+    entry.id = id;
+    const { loadFund } = await import('@second-floor/core');
+    entry.loaded = loadFund(entry.text, { id, source_filename: file });
+  }
+  state.focus = focus;
+  computeReport(state);
   return state;
 }
 
-test('the start view renders, and tells the reader nothing is uploaded', async () => {
-  await withDom(async () => {
-    const { startView } = await import('../src/views/start.ts');
-    const { initialState } = await import('../src/state.ts');
-    const node = startView(initialState(), { onCsv: () => {}, onGuide: () => {} }) as unknown as FakeElement;
-    const body = text(node);
-    assert.ok(body.includes('Nothing is uploaded'));
-    // SF-22: the instructions for getting a file are in the interface.
-    assert.ok(body.includes('How to find that file'));
-    assert.ok(body.includes('Holdings, Portfolio, or Full Holdings'));
-    // SF-25: the Save As instruction is gone, because the page reads the
-    // spreadsheet itself. Three of the six issuers publish nothing else, and
-    // that step is where the reader in §1 gives up.
-    assert.ok(!/Save As/.test(body));
-    assert.ok(body.includes('CSV or an Excel file'));
-    // The refusals are stated, not implied.
-    assert.ok(body.includes('does not tell you what to buy'));
+const NOOP = {
+  onFile: () => {},
+  onRename: () => {},
+  onBasisChange: () => {},
+  onRemove: () => {},
+  onFocusChange: () => {},
+  onCompare: () => {},
+  onBack: () => {},
+  onDownload: () => {},
+  onLoadPrevious: () => {},
+  onChanges: () => {},
+  onTutorial: () => {},
+  onGuide: () => {},
+  onStart: () => {},
+};
+
+describe('the intake', () => {
+  test('it says the reader brings every fund, before anything else', async () => {
+    await withDom(async () => {
+      const { startView } = await import('../src/views/start.ts');
+      const rendered = text(startView(NOOP) as unknown as FakeElement);
+      // The single thing most likely to lose someone in v2.
+      assert.match(rendered, /no index built in/);
+      assert.match(rendered, /You bring every fund yourself/);
+    });
+  });
+
+  test('it says nothing is uploaded', async () => {
+    await withDom(async () => {
+      const { startView } = await import('../src/views/start.ts');
+      const rendered = text(startView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Nothing is uploaded anywhere|read here, on your own machine/);
+    });
+  });
+
+  test('it describes the route to a holdings file rather than linking it', async () => {
+    await withDom(async () => {
+      const { startView } = await import('../src/views/start.ts');
+      const rendered = text(startView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Holdings/);
+      assert.match(rendered, /Download or an Export link/);
+      assert.ok(!/https?:\/\//.test(rendered), 'the intake prints no URLs');
+    });
   });
 });
 
-test('the guide explains percentage points before any table uses them', async () => {
-  await withDom(async () => {
-    const { guideView } = await import('../src/views/guide.ts');
-    const body = text(guideView({ onBack: () => {} }) as unknown as FakeElement);
-    assert.ok(body.includes('percentage point'));
-    assert.ok(body.includes('What a weight is'));
-    // The bundled index dates are shown, per SF-06.
-    assert.ok(body.includes('2026-08-18'));
+describe('the fund list', () => {
+  test('it shows what was read from each file, so it can be checked', async () => {
+    await withDom(async () => {
+      const { fundsView } = await import('../src/views/funds.ts');
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Headings found on row/);
+      assert.match(rendered, /Weights from/);
+      assert.match(rendered, /File dated/);
+      assert.match(rendered, /Weights added to, before scaling/);
+    });
+  });
+
+  test('one fund is told it has nothing to be compared with, and what to do', async () => {
+    await withDom(async () => {
+      const { fundsView } = await import('../src/views/funds.ts');
+      const { initialState, addFund } = await import('../src/state.ts');
+      const state = initialState();
+      addFund(state, fixture('squash_dotted_style.csv'), 'a.csv');
+      const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /nothing to be compared with/);
+      assert.match(rendered, /Add at least one more/);
+    });
+  });
+
+  test('two funds are told what two funds can and cannot show', async () => {
+    await withDom(async () => {
+      const { fundsView } = await import('../src/views/funds.ts');
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /every difference is simply the gap between the pair/);
+    });
+  });
+
+  test('a file nothing could be read from says why, with a remedy', async () => {
+    await withDom(async () => {
+      const { fundsView } = await import('../src/views/funds.ts');
+      const { initialState, addFund } = await import('../src/state.ts');
+      const state = initialState();
+      addFund(state, 'this is not a holdings file at all\nnor is this\n', 'prose.csv');
+      const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /No row in prose.csv looks like the top of a holdings table/);
+      assert.match(rendered, /Download or Export button/);
+    });
   });
 });
 
-describe('rendering reports', () => {
-  test('a full report renders all seven headings and every table', async () => {
-    const state = await buildState(
-      'jpmorgan_style.csv',
-      'JPMorgan ETF holdings export',
-    );
+describe('the report', () => {
+  test('every section renders, and membership comes before the departures', async () => {
     await withDom(async () => {
       const { reportView } = await import('../src/views/report.ts');
-      const node = reportView(state, {
-        onDownload: () => {}, onLoadPrevious: () => {}, onChanges: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
-      const body = text(node);
-
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+        ['CCC', 'consensus_c_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      const membershipAt = rendered.indexOf('What do some of these funds hold');
+      const deviationsAt = rendered.indexOf('Where does one fund stand furthest');
+      assert.ok(membershipAt > 0 && deviationsAt > 0);
+      assert.ok(membershipAt < deviationsAt, 'membership leads the report');
       for (const heading of [
-        'What does this fund own that the index does not?',
-        'What is in the index that this fund skipped?',
-        'What do the fund and the index both hold?',
-        'For what they both hold, how much more or less does the fund own?',
-        'What else is in this fund?',
+        'What you are looking at',
+        'How each fund compares, in total',
+        'The whole thing, fund by fund',
+        'What was set aside, and why',
+        'How each file was read',
       ]) {
-        assert.ok(body.includes(heading), `missing heading: ${heading}`);
+        assert.ok(rendered.includes(heading), `${heading} is missing`);
       }
-
-      // Four tables: fund-only, benchmark-only, differences, excluded.
-      assert.equal(node.findAll('table').length, 4);
-      // Every table scrolls inside its own container rather than pushing the
-      // page sideways (§8).
-      assert.equal(node.findByClass('scroll-x').length, 4);
     });
   });
 
   test('every figure is accompanied by what would change it (INV-1)', async () => {
-    const state = await buildState(
-      'jpmorgan_style.csv',
-      'JPMorgan ETF holdings export',
-    );
     await withDom(async () => {
       const { reportView } = await import('../src/views/report.ts');
-      const node = reportView(state, {
-        onDownload: () => {}, onLoadPrevious: () => {}, onChanges: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
-
-      // One per rendered section, plus the assumption lines from the core.
-      const assumptions = node.findByClass('assumption');
-      assert.ok(assumptions.length >= 6, `only ${assumptions.length} caveats rendered`);
-      assert.ok(assumptions.some((a) => text(a).includes('What would change this')));
-      // The benchmark's own source note is on the page, not just in the JSON.
-      assert.ok(text(node).includes('transcribed by hand from Slickcharts'));
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      const occurrences = rendered.split('What would change this:').length - 1;
+      assert.ok(occurrences >= 7, `only ${occurrences} sections carried their caveat`);
     });
   });
 
-  test('a colour-coded cell always carries a sign as well (SF-21)', async () => {
-    const state = await buildState(
-      'jpmorgan_style.csv',
-      'JPMorgan ETF holdings export',
-    );
+  test('the assumptions the figures rest on are on the page', async () => {
     await withDom(async () => {
       const { reportView } = await import('../src/views/report.ts');
-      const node = reportView(state, {
-        onDownload: () => {}, onLoadPrevious: () => {}, onChanges: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /What these figures rest on/);
+      assert.match(rendered, /measured against the other funds in this set, not against any index/);
+    });
+  });
 
-      const coloured = [...node.findByClass('above'), ...node.findByClass('below')];
-      assert.ok(coloured.length > 0, 'some differences are coloured');
-      for (const cell of coloured) {
-        const t = text(cell);
-        assert.ok(
-          t.startsWith('+') || t.startsWith('−'),
-          `a coloured cell must carry its sign too, got "${t}"`,
-        );
+  test('the diagnostics are visible on the page, not only in the data', async () => {
+    // The migration plan calls this out specifically: it is what lets someone
+    // trust an unfamiliar method the first time they meet it.
+    await withDom(async () => {
+      const { reportView } = await import('../src/views/report.ts');
+      const state = await stateFor([
+        ['CLN', 'clean_style.csv'],
+        ['STK', 'stacked_tables_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Weights from/);
+      assert.match(rendered, /what each holding is worth/);
+      assert.match(rendered, /counts as no difference/);
+      assert.match(rendered, /Rows set aside/);
+    });
+  });
+
+  test('the warnings reach the reader', async () => {
+    await withDom(async () => {
+      const { reportView } = await import('../src/views/report.ts');
+      const state = await stateFor([
+        ['CLN', 'clean_style.csv'],
+        ['STK', 'stacked_tables_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Worth knowing/);
+      // These two funds are read on different bases, which must be said.
+      assert.match(rendered, /not on the same ruler|rounded|full precision/);
+    });
+  });
+
+  test('a set with nothing missing says so rather than rendering an empty table', async () => {
+    await withDom(async () => {
+      const { reportView } = await import('../src/views/report.ts');
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Every company is held by every fund here/);
+    });
+  });
+
+  test('the watchlist gets its own section when one was given', async () => {
+    await withDom(async () => {
+      const { reportView } = await import('../src/views/report.ts');
+      const state = await stateFor(
+        [
+          ['DOT', 'squash_dotted_style.csv'],
+          ['JND', 'squash_joined_style.csv'],
+        ],
+        'ALPHA, BETA',
+      );
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /The companies you asked to watch/);
+    });
+  });
+
+  test('a blocker renders with its remedy, never just its cause', async () => {
+    await withDom(async () => {
+      const { reportView } = await import('../src/views/report.ts');
+      const state = await stateFor([
+        ['DOT', 'squash_dotted_style.csv'],
+        ['JND', 'squash_joined_style.csv'],
+      ]);
+      state.blockers = [
+        {
+          code: 'no_equity_rows',
+          message: 'Nothing could be read.',
+          remedy: 'Check that this is the full holdings file rather than a summary.',
+        },
+      ];
+      const rendered = text(reportView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Nothing could be read\./);
+      assert.match(rendered, /Check that this is the full holdings file/);
+    });
+  });
+});
+
+describe('colour is never the only channel (SF-21)', () => {
+  test('a coloured cell always carries a sign or a word', async () => {
+    await withDom(() => {
+      const cells = [
+        directional('+1.20', 1.2),
+        directional('−0.35', -0.35),
+        directional('more', 1),
+        directional('less', -1),
+        plain('4.00%'),
+      ];
+      for (const cell of cells) {
+        assert.ok(carriesDirectionInText(cell), `${cell.text} relies on colour alone`);
       }
     });
   });
 
-  test('the one-holding fund renders, and says the page does not look through', async () => {
-    // SF-10, the case that makes the rule concrete: this fund's whole equity
-    // sleeve is one index ETF, so the honest comparison is also a useless one
-    // unless the page says why.
-    const state = await buildState('fund_of_fund_style.csv', 'iShares fund holdings export');
-    await withDom(async () => {
-      const { reportView } = await import('../src/views/report.ts');
-      const node = reportView(state, {
-        onDownload: () => {}, onLoadPrevious: () => {}, onChanges: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
-      const body = text(node);
-      assert.ok(body.includes('does not open the second fund'));
-      assert.ok(body.includes('IVV'));
+  test('an unsigned coloured number is caught', () => {
+    // The failure this guards: a cell given a direction class whose text says
+    // nothing about direction, which vanishes in grey.
+    assert.ok(!carriesDirectionInText({ text: '1.20', direction: 'above' }));
+  });
+
+  test('a zero difference carries no direction at all', () => {
+    assert.equal(directional('+0.00', 0).direction, undefined);
+  });
+
+  test('the table puts the direction on the cell, not on the row', async () => {
+    await withDom(() => {
+      const node = directionTable(
+        ['A', 'B'],
+        [[plain('AAPL'), directional('+1.20', 1.2)]],
+      ) as unknown as FakeElement;
+      assert.match(text(node), /\+1\.20/);
     });
   });
 
-  test('the mapper shows what was read and states its evidence', async () => {
-    const state = await buildState('ishares_style_q1.csv', 'iShares fund holdings export');
-    const { recogniseFormat, SHIPPED_MAPPINGS } = await import('@second-floor/core');
-    state.recognitions = recogniseFormat(
-      readFileSync(join(FIXTURES, 'ishares_style_q1.csv'), 'utf8'),
-      SHIPPED_MAPPINGS,
-      'ishares_style_q1.csv',
-    );
-    await withDom(async () => {
-      const { mapperView } = await import('../src/views/mapper.ts');
-      const node = mapperView(state, {
-        onMappingChange: () => {}, onAccountChange: () => {}, onBenchmarkChange: () => {},
-        onAsOfChange: () => {}, onLabelChange: () => {}, onCompare: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
-      const body = text(node);
-      // FF D-41: recognition explains itself rather than silently filling a form.
-      assert.ok(body.includes('Here is why'));
-      assert.ok(body.includes('expected column headings are present'));
-      // INV-3: the row ledger is on screen before the report is built.
-      assert.ok(body.includes('Rows in the file'));
-      assert.ok(body.includes('Other holdings'));
-    });
-  });
-
-  test('a multi-fund file offers the fund picker', async () => {
-    const state = await buildState('multi_fund_style.csv', 'Multi-fund daily holdings export', 'sp500');
-    await withDom(async () => {
-      const { mapperView } = await import('../src/views/mapper.ts');
-      const node = mapperView(state, {
-        onMappingChange: () => {}, onAccountChange: () => {}, onBenchmarkChange: () => {},
-        onAsOfChange: () => {}, onLabelChange: () => {}, onCompare: () => {}, onBack: () => {},
-      }) as unknown as FakeElement;
-      assert.ok(text(node).includes('This file holds 2 of them'));
-      // Mapping, fund, benchmark, date, label.
-      assert.ok(node.findAll('select').length >= 3);
+  test('every table scrolls inside its own container', async () => {
+    await withDom(() => {
+      const node = directionTable(['A'], [[plain('x')]]) as unknown as FakeElement;
+      assert.equal(node.attributes.get('class'), 'scroll-x');
     });
   });
 });
 
-test('the changes view renders all three across-time answers', async () => {
-  const { initialState } = await import('../src/state.ts');
-  const state = initialState();
-  state.changes = {
-    previous_as_of: '2026-05-01',
-    current_as_of: '2026-08-14',
-    benchmark_name: 'S&P 500',
-    removed: [{ ticker: 'TSLA', name: 'Tesla Inc', weight: 1.92 }],
-    added: [{ ticker: 'PLTR', name: 'Palantir', weight: 0.59 }],
-    moved: [{ ticker: 'NVDA', name: 'NVIDIA Corp', weight_previous: 6.1, weight_current: 8.7, change: 2.6 }],
-    unchanged_names: 12,
-    totals: { previous_names: 150, current_names: 150, removed_weight: 1.92, added_weight: 0.59 },
-  };
+describe('the tutorial', () => {
+  test('it is honest about when its links were checked', async () => {
+    await withDom(async () => {
+      const { tutorialView, LINKS_CHECKED } = await import('../src/views/tutorial.ts');
+      const rendered = text(tutorialView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, new RegExp(`checked by hand on ${LINKS_CHECKED}`));
+      assert.match(rendered, /search for the fund’s symbol and the word holdings/);
+    });
+  });
 
-  await withDom(async () => {
-    const { changesView } = await import('../src/views/changes.ts');
-    const node = changesView(state, { onBack: () => {} }) as unknown as FakeElement;
-    const body = text(node);
-    assert.ok(body.includes('What has the fund dropped since your last report?'));
-    assert.ok(body.includes('What has the fund picked up since your last report?'));
-    assert.ok(body.includes('For what the fund still holds, how have the amounts changed?'));
-    // Both dates and the interval, because an unstated interval is not
-    // interpretable.
-    assert.ok(body.includes('2026-05-01') && body.includes('2026-08-14'));
-    assert.ok(body.includes('105 days apart'));
-    assert.ok(body.includes('+2.60'));
+  test('it explains that the reader supplies the reference fund', async () => {
+    await withDom(async () => {
+      const { tutorialView } = await import('../src/views/tutorial.ts');
+      const rendered = text(tutorialView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /no built-in list of companies/);
+    });
+  });
+
+  test('it says why three funds beat two', async () => {
+    await withDom(async () => {
+      const { tutorialView } = await import('../src/views/tutorial.ts');
+      const rendered = text(tutorialView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /there is a group to stand out from/);
+    });
   });
 });
 
-test('a blocker renders with its remedy, never just its cause', async () => {
-  const { initialState } = await import('../src/state.ts');
-  const state = initialState();
-  state.report = {
-    schema_version: '0.1.0',
-    generated_at: '2026-08-18T00:00:00.000Z',
-    fund: { as_of: '2026-08-14' },
-    benchmark: { id: 'sp500', name: 'S&P 500', as_of: '2026-08-18', source_note: 'A hand-made snapshot.' },
-    holdings: [],
-    comparison: {
-      fund_only: [], benchmark_only: [], shared: [],
-      totals: {
-        fund_rows_read: 4, fund_rows_compared: 0, fund_rows_excluded: 4, fund_rows_unreadable: 0,
-        fund_weight_sum_raw: 0, benchmark_weight_sum_raw: 100,
-        fund_names: 0, benchmark_names: 503, shared_names: 0,
-      },
-    },
-    excluded: [],
-    blockers: [{
-      code: 'no_equity_rows',
-      message: 'None of the 4 rows in this file is a share in a company.',
-      remedy: 'Some funds hold their shares indirectly, through another fund.',
-    }],
-  };
-  state.assumptions = [];
+describe('the glossary', () => {
+  test('it explains a percentage point before any table uses one', async () => {
+    await withDom(async () => {
+      const { guideView } = await import('../src/views/guide.ts');
+      const rendered = text(guideView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /A percentage point/);
+      assert.match(rendered, /A basis point/);
+      assert.match(rendered, /hundredth of a percentage point/);
+    });
+  });
 
-  await withDom(async () => {
-    const { reportView } = await import('../src/views/report.ts');
-    const node = reportView(state, {
-      onDownload: () => {}, onLoadPrevious: () => {}, onChanges: () => {}, onBack: () => {},
-    }) as unknown as FakeElement;
+  test('it explains the leave-one-out average', async () => {
+    await withDom(async () => {
+      const { guideView } = await import('../src/views/guide.ts');
+      const rendered = text(guideView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Leaving a fund out of its own average/);
+    });
+  });
 
-    const blockers = node.findByClass('blocker');
-    assert.equal(blockers.length, 1);
-    const body = text(blockers[0]!);
-    assert.ok(body.includes('None of the 4 rows'));
-    assert.ok(body.includes('through another fund'), 'SF-15: the remedy is on screen too');
+  test('it says the comparison is not a verdict', async () => {
+    await withDom(async () => {
+      const { guideView } = await import('../src/views/guide.ts');
+      const rendered = text(guideView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /not a view on whether holding more is a good idea/);
+    });
+  });
+});
 
-    // Every section falls back to its whenAbsent line rather than an empty table.
-    assert.equal(node.findAll('table').length, 0);
-    assert.ok(text(node).includes('The fund and the index have no companies in common at all.'));
+describe('the across-time view', () => {
+  test('it renders all three answers per fund, with both dates', async () => {
+    await withDom(async () => {
+      const { changesView } = await import('../src/views/changes.ts');
+      const { initialState } = await import('../src/state.ts');
+      const state = initialState();
+      state.changes = {
+        previous_generated_at: '2026-05-21T00:00:00.000Z',
+        current_generated_at: '2026-08-21T00:00:00.000Z',
+        funds: [
+          {
+            fund_id: 'AAA',
+            label: 'AAA',
+            previous_as_of: '2026-05-20',
+            current_as_of: '2026-08-20',
+            removed: [{ ticker: 'DELTA', weight: 10 }],
+            added: [{ ticker: 'EPSILN', weight: 5 }],
+            moved: [
+              { ticker: 'ALPHA', weight_previous: 40, weight_current: 45, change: 5 },
+            ],
+            unchanged: 2,
+            totals: {
+              previous_names: 4,
+              current_names: 4,
+              removed_weight: 10,
+              added_weight: 5,
+            },
+          },
+        ],
+      };
+      const rendered = text(changesView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /What has each fund sold since the last report\?/);
+      assert.match(rendered, /What has each fund bought since the last report\?/);
+      assert.match(rendered, /how much has it moved\?/);
+      assert.match(rendered, /2026-05-20/);
+      assert.match(rendered, /2026-08-20/);
+      assert.match(rendered, /92 days apart/);
+      assert.match(rendered, /\+5\.00/);
+      assert.match(rendered, /2 companies are held at exactly the same share/);
+    });
   });
 });

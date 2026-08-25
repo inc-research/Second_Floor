@@ -69,6 +69,70 @@ function assertNoSlots(css) {
   if (left.length > 0) throw new Error(`Unsubstituted font slots: ${left.join(', ')}`);
 }
 
+/**
+ * The origins the bundle is allowed to name, and only ever as link text.
+ *
+ * v1's check was a grep for `https?://` over the bundle, and it passed because
+ * the page contained no URLs at all. v2's tutorial prints four issuer product
+ * pages under a stated date, because a first-time reader with nothing to click
+ * is exactly the person the new model loses.
+ *
+ * That makes the blunt grep wrong rather than strict: it would fail on a link
+ * the reader has to click, while still passing a bundle that quietly called
+ * `fetch` on a same-origin path. So the promise is split into the two things it
+ * actually means, and both are checked:
+ *
+ *   1. The page makes no request of its own, ever (INV-6). That is
+ *      `assertMakesNoRequests`, and it is the half that matters.
+ *   2. Any external origin it names is one of these, deliberately added.
+ *
+ * Adding an origin here is a decision someone has to make on purpose, which is
+ * the point of the list.
+ */
+const ALLOWED_ORIGINS = [
+  'https://www.ssga.com/',
+  'https://www.ishares.com/',
+  'https://www.invesco.com/',
+];
+
+/**
+ * Nothing in the bundle can make a request.
+ *
+ * This is INV-6 stated as the thing it is: not "the bundle mentions no URLs"
+ * but "there is no way for this page to talk to anything". A same-origin
+ * `fetch` is just as much a network call as a cross-origin one, and the old
+ * check would not have seen it.
+ */
+function assertMakesNoRequests(js) {
+  const forbidden = [
+    [/\bfetch\s*\(/, 'fetch()'],
+    [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],
+    [/\bWebSocket\b/, 'WebSocket'],
+    [/\bEventSource\b/, 'EventSource'],
+    [/\bsendBeacon\b/, 'navigator.sendBeacon'],
+    [/\bimportScripts\b/, 'importScripts'],
+    [/\bnavigator\.serviceWorker\b/, 'a service worker'],
+  ];
+  for (const [pattern, name] of forbidden) {
+    if (pattern.test(js)) {
+      throw new Error(`main.js can reach the network — it uses ${name} (INV-6).`);
+    }
+  }
+}
+
+/** Every external origin the bundle names is on the list above. */
+function assertOnlyAllowedOrigins(js) {
+  const found = [...js.matchAll(/https?:\/\/[^"'`\s)]+/g)].map((m) => m[0]);
+  const stray = found.filter((u) => !ALLOWED_ORIGINS.some((a) => u.startsWith(a)));
+  if (stray.length > 0) {
+    throw new Error(
+      `main.js names ${stray.length} origin(s) that are not on the allowed list ` +
+        `(INV-6): ${[...new Set(stray)].slice(0, 3).join(', ')}`,
+    );
+  }
+  return found.length;
+}
+
 async function build() {
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
@@ -125,6 +189,9 @@ async function build() {
   if (/^\s*(?:import|export)\s/m.test(js)) {
     throw new Error('main.js is an ES module; build it as an IIFE so file:// works (SF-19).');
   }
+
+  assertMakesNoRequests(js);
+  assertOnlyAllowedOrigins(js);
 
   const cssKb = (Buffer.byteLength(css) / 1024).toFixed(0);
   const jsKb = (readFileSync(join(DIST, 'main.js')).length / 1024).toFixed(0);

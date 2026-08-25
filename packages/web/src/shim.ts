@@ -1,39 +1,52 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Everything the views take from the two packages, in one place.
+ * What the page is allowed to touch.
  *
- * The views import from here rather than reaching across into `@second-floor/core`
- * and `@second-floor/copy` individually, so what the page is allowed to touch is
- * a list somebody can read, and so a view cannot quietly start computing
- * something the core should own (INV-5).
+ * Views import from here rather than from the packages directly, so the surface
+ * the interface has access to is a list somebody can read in one screen. It is
+ * also where a view is stopped from reaching into the core and computing
+ * something: the page renders the report, it does not produce it (INV-5).
  */
 
 export {
-  BENCHMARK_CHOICES,
-  SHIPPED_MAPPINGS,
-  XlsxError,
-  benchmarkById,
-  benchmarkOnlyWeight,
+  buildReport,
+  largestDeviations,
+  loadFund,
   looksLikeXlsx,
+  parseConsensusReport,
+  compareReports,
+  bundleFilename,
+  bundleZip,
+  XlsxError,
   xlsxToCsv,
-  fundOnlyWeight,
-  sharedWeightInBenchmark,
-  sharedWeightInFund,
   type AssumptionLine,
   type Blocker,
-  type Comparison,
-  type FundReport,
-  type HoldingsMapping,
+  type ConsensusReport,
+  type ConsensusResult,
+  type Deviation,
+  type ExcludedRow,
+  type ExclusionReason,
+  type FundSummary,
+  type LoadedFund,
   type LongitudinalComparison,
-  type Recognition,
+  type MembershipException,
+  type TickerConsensus,
+  type Verdict,
+  type Warning,
+  type WeightBasis,
 } from '@second-floor/core';
 
 export {
+  bp,
   pct,
-  points,
   plainDeck,
-  readableReason as readableExclusion,
+  points,
+  readableReason,
+  readableVerdict,
   renderLongitudinal,
   renderReport,
+  shortVerdict,
+  type Section,
+  type SectionKey,
 } from '@second-floor/copy';

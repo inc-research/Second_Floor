@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Hand-written validators (SF-16).
+ * Hand-written validators, and no `ajv` (SF-16).
  *
- * First Floor's core pulls `ajv` and `ajv-formats`. Second Floor has three small
- * documents, and a page whose premise is that it does nothing behind your back
- * should be readable end to end rather than shipping a schema compiler to check
- * a dozen fields.
+ * Two small documents whose validators are a few hundred lines of explicit
+ * checks. A page whose whole premise is that it does nothing behind your back
+ * is a page that should be readable end to end, and a schema validator is not
+ * where that claim should stop.
  *
- * The JSON Schemas in `schemas/` remain the published contract — that is what a
- * third-party reimplementation reads. These check the same thing at runtime, and
- * a test keeps the two honest about each other.
- *
- * Never throws. A malformed file is an ordinary state of the upload step, not
- * an error condition, and surfacing it here is the whole reason the step exists.
+ * Nothing here throws. A malformed document is an ordinary state of the step
+ * that loads it, and it comes back as a list of problems naming where each one
+ * is.
  */
 
-import { SCHEMA_VERSION, type Benchmark, type FundReport, type HoldingsMapping } from './types.ts';
+import { SCHEMA_VERSION, type ConsensusReport, type HoldingsMapping } from './types.ts';
 
 export interface Problem {
-  /** Dotted path to the offending field, e.g. `holdings[3].weight_raw`. */
   path: string;
-  /** What is wrong, in language the §1 reader could act on. */
   message: string;
 }
 
@@ -29,186 +24,245 @@ export type ValidationResult<T> =
   | { ok: true; document: T; problems: [] }
   | { ok: false; document: null; problems: Problem[] };
 
-const ok = <T>(document: T): ValidationResult<T> => ({ ok: true, document, problems: [] });
-const bad = <T>(problems: Problem[]): ValidationResult<T> => ({ ok: false, document: null, problems });
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
-/** Compatibility is checked on the MINOR below 1.0 (SF-14, FF D-34). */
-export function checkSchemaVersion(found: unknown, path: string, problems: Problem[]): void {
-  if (typeof found !== 'string' || !SEMVER.test(found)) {
-    problems.push({ path, message: 'schema_version must look like 0.1.0.' });
-    return;
-  }
-  const [fMajor, fMinor] = found.split('.');
-  const [eMajor, eMinor] = SCHEMA_VERSION.split('.');
-  const compatible = fMajor !== eMajor ? false : eMajor === '0' ? fMinor === eMinor : Number(fMinor) <= Number(eMinor);
-  if (!compatible) {
-    problems.push({
-      path,
-      message: `This file says it is version ${found}, and this page reads ${SCHEMA_VERSION}. Run the holdings file through this page again to make a fresh one.`,
-    });
-  }
+function ok<T>(document: T): ValidationResult<T> {
+  return { ok: true, document, problems: [] };
+}
+
+function bad<T>(problems: Problem[]): ValidationResult<T> {
+  return { ok: false, document: null, problems };
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function requireString(v: unknown, path: string, problems: Problem[], minLength = 1): void {
   if (typeof v !== 'string' || v.length < minLength) {
-    problems.push({ path, message: `${path} is required and must be text.` });
-  }
-}
-
-function requireDate(v: unknown, path: string, problems: Problem[]): void {
-  if (typeof v !== 'string' || !DATE.test(v)) {
-    problems.push({ path, message: `${path} must be a date written as YYYY-MM-DD.` });
+    problems.push({ path, message: `expected a string of at least ${minLength} character(s)` });
   }
 }
 
 function requireNumber(v: unknown, path: string, problems: Problem[]): void {
   if (typeof v !== 'number' || !Number.isFinite(v)) {
-    problems.push({ path, message: `${path} must be a number.` });
+    problems.push({ path, message: 'expected a finite number' });
   }
 }
 
-// ---------------------------------------------------------------------------
+function requireArray(v: unknown, path: string, problems: Problem[]): boolean {
+  if (!Array.isArray(v)) {
+    problems.push({ path, message: 'expected an array' });
+    return false;
+  }
+  return true;
+}
 
-export function validateBenchmark(input: unknown): ValidationResult<Benchmark> {
-  const problems: Problem[] = [];
-  if (!isObject(input)) return bad([{ path: '', message: 'That is not a benchmark document.' }]);
+/**
+ * Below 1.0 the MINOR is the compatibility axis.
+ *
+ * Every 0.x document shares major 0, so a major-only check would be vacuous: a
+ * 0.1 reader would happily accept a 0.2 document whose shape it does not know.
+ * At 1.0 the ordinary rule resumes and a later minor is readable.
+ *
+ * This is the single implementation. v1 carried two, differently shaped, in two
+ * modules; they agreed by luck rather than by construction.
+ */
+export function schemaCompatible(found: string, expected: string = SCHEMA_VERSION): boolean {
+  if (!SEMVER.test(found) || !SEMVER.test(expected)) return false;
+  const [fMajor, fMinor] = found.split('.').map(Number) as [number, number, number];
+  const [eMajor, eMinor] = expected.split('.').map(Number) as [number, number, number];
+  if (fMajor !== eMajor) return false;
+  return eMajor === 0 ? fMinor === eMinor : fMinor <= eMinor;
+}
 
-  checkSchemaVersion(input['schema_version'], 'schema_version', problems);
-  requireString(input['id'], 'id', problems);
-  requireString(input['name'], 'name', problems);
-  requireDate(input['as_of'], 'as_of', problems);
-  // Required, because one honesty requirement attaches to every snapshot: it is
-  // a transcription taken on a stated day, not a live feed (SF-05, SF-23).
-  requireString(input['source_note'], 'source_note', problems);
-
-  const constituents = input['constituents'];
-  if (!Array.isArray(constituents) || constituents.length === 0) {
-    problems.push({ path: 'constituents', message: 'constituents must be a list with at least one entry.' });
-  } else {
-    constituents.forEach((c, i) => {
-      if (!isObject(c)) {
-        problems.push({ path: `constituents[${i}]`, message: 'Each constituent must be an object.' });
-        return;
-      }
-      requireString(c['ticker'], `constituents[${i}].ticker`, problems);
-      requireNumber(c['weight'], `constituents[${i}].weight`, problems);
+export function checkSchemaVersion(found: unknown, path: string, problems: Problem[]): void {
+  if (typeof found !== 'string' || !SEMVER.test(found)) {
+    problems.push({ path, message: 'expected a semantic version like 0.2.0' });
+    return;
+  }
+  if (!schemaCompatible(found)) {
+    problems.push({
+      path,
+      message: `version ${found} cannot be read by this version, which writes ${SCHEMA_VERSION}`,
     });
   }
-
-  return problems.length === 0 ? ok(input as unknown as Benchmark) : bad(problems);
 }
 
 export function validateHoldingsMapping(input: unknown): ValidationResult<HoldingsMapping> {
   const problems: Problem[] = [];
-  if (!isObject(input)) return bad([{ path: '', message: 'That is not a column mapping.' }]);
+  if (!isObject(input)) return bad([{ path: '', message: 'expected an object' }]);
 
   checkSchemaVersion(input['schema_version'], 'schema_version', problems);
   requireString(input['name'], 'name', problems);
 
   const columns = input['columns'];
   if (!isObject(columns)) {
-    problems.push({ path: 'columns', message: 'columns is required.' });
+    problems.push({ path: 'columns', message: 'expected an object' });
   } else {
     requireString(columns['ticker'], 'columns.ticker', problems);
-    // SF-11: weight is read, never derived. A mapping without one has nothing
-    // to read, and a derivation would be a guess dressed as a measurement.
     requireString(columns['weight'], 'columns.weight', problems);
   }
 
   const match = input['match'];
   if (match !== undefined) {
-    if (!isObject(match) || !Array.isArray(match['headers'])) {
-      problems.push({ path: 'match.headers', message: 'A signature must list the headers it expects.' });
-    }
-    if (typeof match === 'object' && match !== null && typeof (match as Record<string, unknown>)['filename'] === 'string') {
-      try {
-        new RegExp((match as Record<string, string>)['filename'] as string);
-      } catch {
-        problems.push({ path: 'match.filename', message: 'match.filename is not a valid pattern.' });
+    if (!isObject(match)) {
+      problems.push({ path: 'match', message: 'expected an object' });
+    } else {
+      if (!Array.isArray(match['headers'])) {
+        problems.push({ path: 'match.headers', message: 'expected an array' });
+      }
+      if (typeof match['filename'] === 'string') {
+        try {
+          new RegExp(match['filename']);
+        } catch {
+          problems.push({ path: 'match.filename', message: 'is not a valid regular expression' });
+        }
       }
     }
   }
 
-  return problems.length === 0 ? ok(input as unknown as HoldingsMapping) : bad(problems);
+  return problems.length > 0 ? bad(problems) : ok(input as unknown as HoldingsMapping);
 }
 
-export function validateFundReport(input: unknown): ValidationResult<FundReport> {
+/**
+ * Validate a consensus report.
+ *
+ * Deeper than v1's fund-report validator, which checked `comparison`,
+ * `excluded` and `blockers` for container type and nothing else. The fields
+ * that carry the numbers are the ones a malformed file gets wrong, and a
+ * validator that waves them through is a validator that lets a wrong report
+ * into the across-time comparison.
+ */
+export function validateConsensusReport(input: unknown): ValidationResult<ConsensusReport> {
   const problems: Problem[] = [];
-  if (!isObject(input)) {
-    return bad([
-      {
-        path: '',
-        message: 'That file is not a report from this page. Look for the one you downloaded, ending in .json.',
-      },
-    ]);
-  }
+  if (!isObject(input)) return bad([{ path: '', message: 'expected an object' }]);
 
   checkSchemaVersion(input['schema_version'], 'schema_version', problems);
   requireString(input['generated_at'], 'generated_at', problems);
 
-  const fund = input['fund'];
-  if (!isObject(fund)) {
-    problems.push({ path: 'fund', message: 'fund is required.' });
-  } else {
-    requireDate(fund['as_of'], 'fund.as_of', problems);
-  }
-
-  const benchmark = input['benchmark'];
-  if (!isObject(benchmark)) {
-    problems.push({ path: 'benchmark', message: 'benchmark is required.' });
-  } else {
-    requireString(benchmark['id'], 'benchmark.id', problems);
-    requireString(benchmark['name'], 'benchmark.name', problems);
-    requireDate(benchmark['as_of'], 'benchmark.as_of', problems);
-    requireString(benchmark['source_note'], 'benchmark.source_note', problems);
-  }
-
-  // SF-13: this is the field questions 5-7 read. A report without it is not a
-  // report this page can compare against, however well-formed the rest is.
-  const holdings = input['holdings'];
-  if (!Array.isArray(holdings)) {
-    problems.push({
-      path: 'holdings',
-      message: 'This report does not list the fund’s holdings, so there is nothing to compare against.',
-    });
-  } else {
-    holdings.forEach((h, i) => {
-      if (!isObject(h)) {
-        problems.push({ path: `holdings[${i}]`, message: 'Each holding must be an object.' });
+  if (requireArray(input['funds'], 'funds', problems)) {
+    const funds = input['funds'] as unknown[];
+    if (funds.length < 2) {
+      problems.push({ path: 'funds', message: 'a consensus report describes at least two funds' });
+    }
+    funds.forEach((f, i) => {
+      if (!isObject(f)) {
+        problems.push({ path: `funds[${i}]`, message: 'expected an object' });
         return;
       }
-      requireString(h['ticker'], `holdings[${i}].ticker`, problems);
-      requireNumber(h['weight_raw'], `holdings[${i}].weight_raw`, problems);
-      requireNumber(h['weight_normalised'], `holdings[${i}].weight_normalised`, problems);
+      requireString(f['id'], `funds[${i}].id`, problems);
+      requireString(f['label'], `funds[${i}].label`, problems);
+      requireNumber(f['positions'], `funds[${i}].positions`, problems);
+      requireNumber(f['raw_weight_sum'], `funds[${i}].raw_weight_sum`, problems);
+      requireNumber(f['resolution_floor_bp'], `funds[${i}].resolution_floor_bp`, problems);
+      if (f['basis'] !== 'market_value' && f['basis'] !== 'disclosed') {
+        problems.push({
+          path: `funds[${i}].basis`,
+          message: 'expected "market_value" or "disclosed"',
+        });
+      }
+      const asOf = f['as_of'];
+      if (asOf !== null && (typeof asOf !== 'string' || !DATE.test(asOf))) {
+        problems.push({ path: `funds[${i}].as_of`, message: 'expected null or a YYYY-MM-DD date' });
+      }
     });
   }
 
-  if (!isObject(input['comparison'])) {
-    problems.push({ path: 'comparison', message: 'comparison is required.' });
-  }
-  if (!Array.isArray(input['excluded'])) {
-    problems.push({ path: 'excluded', message: 'excluded is required, even when it is empty.' });
-  }
-  if (!Array.isArray(input['blockers'])) {
-    problems.push({ path: 'blockers', message: 'blockers is required, even when it is empty.' });
+  const totals = input['totals'];
+  if (!isObject(totals)) {
+    problems.push({ path: 'totals', message: 'expected an object' });
+  } else {
+    for (const key of [
+      'fund_count',
+      'union_tickers',
+      'held_by_all',
+      'membership_exceptions',
+      'tolerance_bp',
+      'resolution_floor_bp',
+    ]) {
+      requireNumber(totals[key], `totals.${key}`, problems);
+    }
+    if (totals['tolerance_source'] !== 'explicit' && totals['tolerance_source'] !== 'computed') {
+      problems.push({
+        path: 'totals.tolerance_source',
+        message: 'expected "explicit" or "computed"',
+      });
+    }
   }
 
-  return problems.length === 0 ? ok(input as unknown as FundReport) : bad(problems);
+  // `consensus` is the field questions 5-7 read next quarter. A report carrying
+  // only the membership list cannot answer them, so it is required and its
+  // contents are checked rather than assumed.
+  if (requireArray(input['consensus'], 'consensus', problems)) {
+    (input['consensus'] as unknown[]).forEach((c, i) => {
+      if (!isObject(c)) {
+        problems.push({ path: `consensus[${i}]`, message: 'expected an object' });
+        return;
+      }
+      requireString(c['ticker'], `consensus[${i}].ticker`, problems);
+      requireNumber(c['mean_weight'], `consensus[${i}].mean_weight`, problems);
+      requireArray(c['held_by'], `consensus[${i}].held_by`, problems);
+      requireArray(c['missing_from'], `consensus[${i}].missing_from`, problems);
+      if (requireArray(c['rows'], `consensus[${i}].rows`, problems)) {
+        (c['rows'] as unknown[]).forEach((r, j) => {
+          if (!isObject(r)) {
+            problems.push({ path: `consensus[${i}].rows[${j}]`, message: 'expected an object' });
+            return;
+          }
+          requireString(r['fund_id'], `consensus[${i}].rows[${j}].fund_id`, problems);
+          const verdict = r['verdict'];
+          if (
+            verdict !== 'above' &&
+            verdict !== 'below' &&
+            verdict !== 'in_line' &&
+            verdict !== 'absent'
+          ) {
+            problems.push({
+              path: `consensus[${i}].rows[${j}].verdict`,
+              message: 'expected "above", "below", "in_line" or "absent"',
+            });
+          }
+        });
+      }
+    });
+  }
+
+  for (const key of ['membership', 'focus_tickers', 'excluded', 'remaps', 'date_alignment', 'warnings', 'blockers']) {
+    requireArray(input[key], key, problems);
+  }
+
+  // Every blocker carries a remedy (SF-15). Checked here too, because a report
+  // written by something else could carry a blocker without one, and a blocker
+  // with no remedy is a dead end the reader cannot act on.
+  if (Array.isArray(input['blockers'])) {
+    (input['blockers'] as unknown[]).forEach((b, i) => {
+      if (!isObject(b)) {
+        problems.push({ path: `blockers[${i}]`, message: 'expected an object' });
+        return;
+      }
+      requireString(b['code'], `blockers[${i}].code`, problems);
+      requireString(b['message'], `blockers[${i}].message`, problems);
+      requireString(b['remedy'], `blockers[${i}].remedy`, problems);
+    });
+  }
+
+  return problems.length > 0 ? bad(problems) : ok(input as unknown as ConsensusReport);
 }
 
-/** Parse and validate in one step. A malformed paste is an ordinary outcome. */
-export function parseFundReport(text: string): ValidationResult<FundReport> {
+/** Parse text into a report. A malformed file is a problem, never an exception. */
+export function parseConsensusReport(text: string): ValidationResult<ConsensusReport> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (e) {
-    return bad([{ path: '', message: `That file is not readable as JSON: ${(e as Error).message}` }]);
+  } catch (error) {
+    return bad([
+      {
+        path: '',
+        message: `that file is not JSON: ${error instanceof Error ? error.message : 'unreadable'}`,
+      },
+    ]);
   }
-  return validateFundReport(parsed);
+  return validateConsensusReport(parsed);
 }

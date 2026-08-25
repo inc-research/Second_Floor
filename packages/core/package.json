@@ -1,7 +1,7 @@
 {
   "name": "@second-floor/core",
-  "version": "0.1.0",
-  "description": "Pure functions for fund-versus-benchmark composition analysis. No I/O, no network, no DOM.",
+  "version": "2.0.0",
+  "description": "Pure functions for measuring a set of funds against itself. No I/O, no network, no DOM.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

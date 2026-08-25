@@ -3,50 +3,65 @@
 For the agent building this. Read this file and `DECISIONS.md` before writing anything.
 
 Decisions are cited as **SF-nn** and live in `DECISIONS.md`. Decisions inherited from the companion
-app are cited as **FF D-nn** and live in `export_fund_profiler/DECISIONS.md`. Computational rules are
-cited as **§n** and live in §5 of this file. Invariants are cited as **INV-n** and live in §2. When
-you write code that depends on one of these, cite it in a comment — that is the house style of this
-family, and it is what lets the next agent tell a considered choice from an accident.
+app are cited as **FF D-nn**. Computational rules are cited as **§n** and live in §5 below.
+Invariants are cited as **INV-n** and live in §2. When you write code that depends on one of these,
+cite it in a comment — that is the house style of this family, and it is what lets the next agent
+tell a considered choice from an accident.
+
+The four documents in `docs/` are the specification this version implements, and
+`reference/v2_consensus_oracle.py` is the Python it was ported from. Where this file and those
+disagree, this file records why (§11).
 
 ---
 
 ## §1 · What this is
 
-Second Floor takes a fund's holdings file and a benchmark index, and says exactly how the two
-differ. It is for someone who owns an ETF — through a workplace plan, or because somebody
-recommended it — and wants to know what is actually inside it compared to the index it is measured
-against.
+Second Floor takes the holdings files of two or more funds and says exactly where they part company.
+It is for someone who owns an ETF — through a workplace plan, or because somebody recommended it —
+and wants to know what is actually inside it compared with the alternatives.
 
-It answers seven questions and no others (SF-01).
+**There is no privileged fund.** v1 compared one file against an index snapshot this repository
+maintained by hand; v2 builds the reference out of the set the reader assembles (SF-26). A benchmark
+is simply a fund somebody chose to include.
 
-**From one holdings file and one benchmark:**
+### The questions it answers
 
-1. What tickers are in the fund that are not in the benchmark?
-2. What tickers are in the benchmark that are excluded from the fund?
-3. What tickers are in both?
-4. For each ticker in both, what is the difference in weighting between the fund and the benchmark?
+**From two or more holdings files:**
 
-**From one holdings file and a report saved earlier:**
+1. Which companies are held by some of the funds and not by others?
+2. For each company, how far does each fund sit from the average of the funds holding it — as a
+   percentage, in percentage points, and in basis points?
+3. Which fund stands furthest from the rest, and where?
+4. The same, cut down to a watchlist of companies the reader supplies.
 
-5. Have any tickers from the previous report been removed from the fund? Which, and at what weights?
-6. Have any tickers been added since the previous report? Which, and at what weights?
-7. For each ticker in both reports, has its weight in the fund changed, and by how much?
+**From those files and a report saved earlier:**
+
+5. What has each fund sold since that report? At the weight it had.
+6. What has each fund bought? At the weight it now has.
+7. For what each fund still holds, how far has the weight moved?
+
+Question 1 leads the report. A company only some of the funds hold is either a real difference in
+construction or a problem with a file, and either matters more than any difference in weighting
+(SF-30).
 
 ### What it does not do
 
 - It does not give advice, rank funds, or say what to hold (SF-04).
+- It does not say any fund is correct. It says how the funds differ from each other.
 - It does not fetch anything, monitor anything, or run on a schedule. Nothing is uploaded (SF-03).
-- It does not forecast. Every number is arithmetic on two dated lists.
-- It does not look through a fund held inside another fund (SF-10).
-- It does not evaluate. "Held at 8.59% against 7.62% in the index" is the output. "Overweight" is
-  jargon for the same thing and is not used; "too concentrated" is a verdict and is not knowable.
+- It does not forecast. Every number is arithmetic on dated lists.
+- It does not look through a fund held inside another fund.
+- It does not produce a money figure. Everything is a share of a fund.
+- It does not evaluate. *"Held at 8.59% where the others average 7.62%"* is the output.
+  *"Overweight"* is jargon for the same thing and is not used; *"too concentrated"* is a verdict and
+  is not knowable (SF-33).
 
 ### Who is reading it
 
-The directive names the audience: a blue-collar worker who wants to understand an investment they
-already own or have been pitched. Not a hostile reader, not an ignorant one — an intelligent adult
-who has not been given the vocabulary. Every interface and report decision resolves toward that
-person. When a sentence could be shorter or a word could be plainer, it should be.
+A blue-collar worker who wants to understand an investment they already own or have been pitched.
+Not a hostile reader, not an ignorant one — an intelligent adult who has not been given the
+vocabulary. Every interface and report decision resolves toward that person. When a sentence could
+be shorter or a word could be plainer, it should be.
 
 ---
 
@@ -55,103 +70,98 @@ person. When a sentence could be shorter or a word could be plainer, it should b
 Numbered so that code can cite them.
 
 **INV-1 · A figure never appears without the assumptions that produced it.**
-A weight difference depends on the benchmark's date, on which rows were excluded, and on the
-normalisation in §5.4. A renderer must not be able to reach the number without also holding those.
-First Floor enforces this with `Figure<T>` binding values to assumption lines (`report.ts`); use the
-same shape.
+Every figure depends on which funds are in the set, which rows were set aside, the tolerance band,
+and which weight basis each fund was read on. `assumptionsFor` derives those from the document
+rather than letting a view write them, so a renderer cannot reach the numbers without also holding
+these.
 
 **INV-2 · A missing input blocks its metric and names a remedy. Nothing is defaulted quietly.**
-The blocker model in `diagnostics.ts` is vendored for exactly this. `remedy` is required (SF-15).
-Never substitute a zero and proceed — a zero weight difference and an unknown weight difference are
-opposite claims.
+`remedy` is required on `Blocker` (SF-15). Never substitute a zero and proceed — a zero weight and
+an unknown weight are opposite claims.
+
+The companion model is `Warning`, and the distinction is load-bearing. A blocker means a figure
+cannot be produced. A warning means it was produced and something about it needs saying: the funds
+are on different rulers, the files are from different days, a second table was not used. The
+specification is explicit that mixing weight bases is a warning and not an error, and the same
+reasoning covers the rest.
 
 **INV-3 · Every row of every input file is accounted for.**
-Each row is compared, or counted and disclosed with a stated reason (SF-09). The count of rows in
-must equal compared + excluded + unreadable + ignored, and that identity is a test, not a hope
-(`rowsBalance` in `core/src/holdings.ts`).
+Each row is compared, or counted and disclosed with a stated reason. `rowsBalance` in
+`core/src/holdings.ts` is the test, not the hope.
 
-The fourth bucket is not padding. *Excluded* means the fund holds it and it is not a share — an
-option, cash, a future — and its weight belongs in the "what else is in here" disclosure.
-*Ignored* means the row is not a holding at all: issuer exports end with footers, and the JPMorgan
-file closes with `Holdings are subject to change.` and a paragraph of brand boilerplate, both of
-which land in the ticker column. Folding those into the excluded ledger would assert that the fund
-holds a legal disclaimer.
-
-**INV-4 · The join key is the canonical ticker and nothing else.**
-§5.1. Not the name, not the CUSIP, not a fuzzy match. If a ticker is missing from a row, the row is
-unreadable and is disclosed as such under INV-3.
+**INV-4 · The join key is the normalised ticker, and a squashed fallback settled by evidence.**
+§5.1. Not the name, not the CUSIP, not a fuzzy match. The fallback is qualified in SF-29 and is
+never applied without the whole fund set agreeing; an ambiguous case is flagged and left alone.
 
 **INV-5 · The report JSON and the on-page report carry the same numbers.**
-The JSON is the artifact; the page renders it (SF-13). The page may round — rounding happens at the
-render boundary, never in the core, following First Floor's `copy/src/render.ts`. It may not compute.
+The JSON is the artifact; the page renders it. The page may round — rounding happens at the render
+boundary, in `packages/copy/src/render.ts`, never in the core. It may not compute.
 
-**INV-6 · No network call after page load, and no secret in the bundle.**
-SF-03. Enforced at build (SF-18's `url()` assertion) and checked at Phase 6's gate.
+**INV-6 · The page can make no network request, and no secret is in the bundle.**
+SF-03. Stated as two separate checks in `packages/web/build.mjs` and in CI, because they are two
+different promises: the bundle contains no network primitive of any kind, and any origin it names
+is on a list someone added on purpose (SF-37).
 
 **INV-7 · Prose passes the lint.**
-The vendored `lint.ts` plus §7's additions, run over the whole copy deck as a test.
+`lintDeckDeep` over the whole copy deck, as a test. Note that this is *not* the vendored `lintDeep`,
+which knows only First Floor's eight words — see §7 and SF-33.
 
 ---
 
 ## §3 · Repository layout
 
-Standalone repository rooted at this directory. `git init` here; `export_fund_profiler/` stays as a
-read-only reference and is **not** built, tested, or deployed — add it to `.gitignore`'s sibling
-concerns by leaving it out of the workspaces glob and the tsconfig references.
-
 ```
 2f_stadium/
-  AGENTS.md              this file
-  DECISIONS.md           the register
-  SPEC.md                §5 extracted, once it outgrows this file
-  README.md              short; the real instructions are in the app (SF-22)
-  LICENSE                MIT, code
-  LICENSE-CONTENT        CC BY 4.0, prose
+  AGENTS.md  DECISIONS.md  README.md
+  LICENSE (MIT)  LICENSE-CONTENT (CC BY 4.0)
   package.json           workspaces, node >= 22.18.0
   tsconfig.base.json  tsconfig.json
 
-  benchmark_constants/
-    benchmarks.json            the SF-07 manifest — as_of, name, source_note, parser
-    sp500_slickcharts.txt      503 constituents
-    nasdaq100_slickchart.txt   102 constituents
+  docs/                  the v2 specification
+    algorithm-spec.md  parsing-heuristics.md  migration-plan.md  onboarding-tutorial.md
+
+  reference/
+    v2_consensus_oracle.py   the Python this was ported from (FF D-14)
+    generate_vectors.py      regenerates vectors/consensus_oracle.json from it
+    v1_prototype.py          v1's oracle, retired
+
+  vectors/consensus_oracle.json   the frozen numbers the port is checked against
 
   packages/core/src/
-    tickers.ts             §5.1 canonicalisation
-    benchmarks.ts          §5.2 Slickcharts markdown → Benchmark
-    benchmarks.generated.ts  emitted by scripts/build-benchmarks.mjs
-    holdings.ts            §5.3, §5.4 CSV → Holding[] + ExclusionLedger
+    grid.ts                §5.2 delimiter sniff, ragged rows padded
+    verticalPaste.ts       §5.3 a table pasted one cell per line
+    aliases.ts             §5.4 the column vocabularies — data, never conditionals
+    detect.ts              §5.5 header scoring, stacked blocks, the as-of date
+    numbers.ts             §5.6 permissive parsing, decimal precision
+    classify.ts            §5.7 rows that are not equity
+    tickers.ts             §5.1 the join key, and the reading rule before it
+    holdings.ts            the reader, kept from v1
     mappings.generated.ts  emitted from examples/mapping_*.json
-    compare.ts             §5.5 the four answers
-    longitudinal.ts        §5.6 the three answers
-    report.ts              assembles; renders nothing
+    recognise.ts           which shipped mapping fits a file
+    fundset.ts             §5.8 one fund, loaded end to end
+    matching.ts            §5.9 one security across issuers
+    consensus.ts           §5.10 the engine
+    consensusReport.ts     assembles; renders nothing
+    bundle.ts              §5.12 the downloadable zip
+    longitudinal.ts        §5.11 the same funds, a quarter apart
     schema/types.ts  schema/validate.ts
     adapters/csv.ts †  adapters/optionNames.ts †  sum.ts †
-    adapters/xlsx.ts       .xlsx → CSV text; the one async thing in the core (SF-25)
+    adapters/xlsx.ts       .xlsx → CSV text; the one async thing in the core
     diagnostics.ts ‡
 
   packages/copy/src/
-    plain.ts  render.ts  types.ts  lint.ts †
+    plain.ts  render.ts  types.ts  banned.ts  lintDeck.ts  lint.ts †
 
   packages/web/src/
-    main.ts  state.ts  dom.ts †
-    views/  start.ts  mapper.ts  report.ts  compare.ts  guide.ts
-  packages/web/fonts/      Arvo, Newsreader (woff2, SF-18)
-  packages/web/public/     index.html, styles.css source
+    main.ts  state.ts  shim.ts  table.ts  dom.ts †
+    views/  start.ts  funds.ts  report.ts  changes.ts  guide.ts  tutorial.ts
+  packages/web/fonts/    Arvo, Newsreader (woff2, SF-18)
+  packages/web/public/   index.html, styles.css source
 
-  schemas/
-    benchmark.schema.json
-    fund_report.schema.json
-    holdings_mapping.schema.json
-
-  scripts/
-    build-benchmarks.mjs   .txt + manifest → benchmarks.generated.ts
-    generate-mappings.mjs  examples/mapping_*.json → mappings.generated.ts
-    check-vendored.mjs     SF-17 drift check
-
-  examples/    mapping_*.json (source), a sample report; real issuer downloads
-               land here and are gitignored — data, not repository content
-  fixtures/    synthetic look-alikes for committed tests (FF D-31)
-               plus test/xlsx-fixture.ts, which builds workbooks in memory
+  schemas/  consensus_report.schema.json  holdings_mapping.schema.json
+  scripts/  generate-mappings.mjs  check-vendored.mjs
+  examples/ mapping_*.json (source); real issuer downloads land here, gitignored
+  fixtures/ synthetic look-alikes for committed tests (FF D-31)
   .github/workflows/pages.yml
 ```
 
@@ -160,138 +170,69 @@ concerns by leaving it out of the workspaces glob and the tsconfig references.
 
 ### The vendored files
 
-Copy each with a header naming its origin, then do not touch the body.
+Copy each with a header naming its origin, then do not touch the body. `check-vendored.mjs` diffs
+each against its origin and fails the build on drift.
 
-| Destination | Source under `export_fund_profiler/` | Why |
-|---|---|---|
-| `core/src/adapters/csv.ts` † | `packages/core/src/adapters/csv.ts` | RFC 4180 with BOM, CRLF, quoted newlines, ragged rows, header-row detection; `parseNumber` handles `$ 414,570,896.48` and `8.59%` and parenthesised negatives. Reads every fixture in this repo. |
-| `core/src/adapters/optionNames.ts` † | `packages/core/src/adapters/optionNames.ts` | Used only to **reject** option rows in files with no asset-class column (§5.3). |
-| `core/src/sum.ts` † | `packages/core/src/pricing/sum.ts` | `fsum` / `fsumBy`. Summing 4,700 weights naively is a determinism defect (FF D-33). |
-| `copy/src/lint.ts` † | `packages/copy/src/lint.ts` | `lintText` / `lintDeep`, word-boundary matched. Extend the word list in Second Floor's own module (§7); do not edit this one. |
-| `web/src/dom.ts` † | `packages/web/src/dom.ts` | `el`, `table`, `download`, `copyText`. Sets text via `textContent` only, so a ticker from a file cannot become markup. |
-| `core/src/diagnostics.ts` ‡ | `packages/core/src/diagnostics.ts` | `Blocker`, `Measured<T>`, `explain` keep First Floor's shape. The `BLOCKERS` constant is rewritten, because the things that can go missing here are different things (§5.7). |
+| Destination | Why it is kept |
+|---|---|
+| `core/src/adapters/csv.ts` | RFC 4180 with BOM, CRLF, quoted newlines, ragged rows. `CsvTable.rows` returns every row untruncated, which is exactly what `grid.ts` needs. |
+| `core/src/adapters/optionNames.ts` | Used only to **reject** option rows in files with no asset-class column. |
+| `core/src/sum.ts` | `fsum` / `fsumBy`. Summing thousands of weights naively is a determinism defect (FF D-33). |
+| `copy/src/lint.ts` | `lintText` / `lintDeep`. **Extend in `lintDeck.ts`, never here** — see §7. |
+| `web/src/dom.ts` | `el`, `table`, `download`, `copyText`. Sets text via `textContent` only, so a ticker from a file cannot become markup. |
+| `web/test/dom-shim.ts` | The fake DOM the view tests install. |
 
-`optionNames.ts` keeps its `adapters/` directory because it imports
-`../schema/types.ts`; flattening it would mean editing an import line, and it would stop being
-verbatim. `core/src/schema/types.ts` must therefore export `Right`.
-
-The adapted file is deliberately **not** in `check-vendored.mjs`'s map. Under SF-17 a module that
-needed changing is a Second Floor module and stops claiming verbatim provenance, rather than
-diverging quietly under a header that says it has not.
-
-Header format:
-
-```ts
-// SPDX-License-Identifier: MIT
-//
-// Vendored verbatim from First Floor: packages/core/src/adapters/csv.ts
-// Do not edit in place (SF-17). Changes belong in a new Second Floor module.
-```
-
-`scripts/check-vendored.mjs` diffs each body against its origin and fails the build on drift.
-
-### Not reused, and why
-
-`analytics/sleeve.ts`'s `activeShare` is the nearest existing analytic and does not fit. It joins on
-`Constituent.name` (INV-4 says ticker), binds to `PreparedStructure` (options machinery), collapses
-to one scalar (SF-01 wants four lists), and hard-blocks above a 90-day gap (SF-06 declines the gate).
-Read it for its *shape* — normalise both sides, count and list one-sided names, carry `source_note`
-on the figure — and write your own.
-
-`adapters/mapping.ts` and `adapters/recognise.ts` are built to reconstruct option contracts and
-discard the ticker (`MappedRow.holding` is `{name, marketValue, sector}`). Second Floor's mapping is
-much smaller (§4). Read `recognise.ts` for the D-41 pattern — a signature that *nominates* a profile,
-which must then read the file before it is offered — and reimplement at Second Floor's scale.
+Two Second Floor modules exist because the vendored ones could not be edited: `lintDeck.ts`
+(§7) and `web/src/table.ts` (§8). Both say so in their headers. That is SF-17 working — a needed
+change is a new file, not an edit.
 
 ### Toolchain
 
-Mirror First Floor's `tsconfig.base.json` exactly: `strict`, `noUncheckedIndexedAccess`,
-`exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `isolatedModules`,
-`allowImportingTsExtensions`, `rewriteRelativeImportExtensions`, `composite`, ES2022. Node ≥ 22.18.0.
-Tests are `node --test 'test/**/*.test.ts'` with native type stripping. **No `ajv`** (SF-16) — hand
-write the validators. `typescript` and `esbuild` are the only dev dependencies.
+`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`,
+`noFallthroughCasesInSwitch`, `isolatedModules`, `allowImportingTsExtensions`,
+`rewriteRelativeImportExtensions`, `composite`, ES2022. Node ≥ 22.18.0. Tests are
+`node --test 'test/**/*.test.ts'` with native type stripping. **No `ajv`** (SF-16) — hand-write the
+validators. `typescript` and `esbuild` are the only dev dependencies (SF-27).
 
 ---
 
-## §4 · The three documents
+## §4 · The two documents
 
-JSON Schema in `schemas/`, TypeScript types generated or hand-mirrored in `core/src/schema/types.ts`.
-Version them `0.1.0` and check compatibility on the minor (SF-14).
+JSON Schema in `schemas/`, TypeScript mirrored in `core/src/schema/types.ts`. Version them `0.2.0`
+and check compatibility on the minor (SF-14). Where a field exists to keep the app honest, make it
+**required**, and write the reasoning into the schema description.
 
-Where a field exists to keep the app honest, make it **required**. First Floor makes `source_note`
-mandatory on `reference_composition` with the reasoning written into the schema description — "one
-honesty requirement attaches to every composition file… saying so is not optional, so the field is
-not optional." Follow that, and write the reasoning into the description the same way.
-
-### `benchmark`
+### `consensus_report` — the primary artifact
 
 ```
-schema_version  as_of (date, required)  name  source_note (required, minLength 1)
-constituents[] { ticker (canonical), name, weight, rank? }
+schema_version  generated_at
+funds[]      { id, label, as_of, as_of_source, basis, basis_column,
+               disclosed_decimals, resolution_floor_bp, positions,
+               raw_weight_sum, rows_read, rows_excluded, excluded_weight,
+               duplicates_folded, tickers_shortened, mapping_name,
+               header_row, blocks_found }
+totals       { fund_count, union_tickers, held_by_all, membership_exceptions,
+               tolerance_bp, tolerance_source, resolution_floor_bp,
+               as_of_min, as_of_max }
+consensus[]  { ticker, name?, mean_weight, median_weight, held_by[],
+               missing_from[], rows[] { fund_id, weight, delta_bp,
+               peer_delta_bp, delta_pct_of_mean, verdict } }   ← required for Q5–7
+membership[] { ticker, name?, held_by[], missing_from[], mean_weight_among_holders }
+focus_tickers[]  excluded[]  remaps[]  date_alignment[]  warnings[]  blockers[]
 ```
 
-Benchmarks are bundled with the app (SF-05) — a deliberate reversal of First Floor's FF D-10, made
-because the audience in §1 cannot produce an index composition file and an app that requires one
-answers nothing for them. `as_of` is required and comes from the manifest, not the source file
-(SF-07). `source_note` is required and must say what the snapshot is and is not — a transcription of
-a published list on a stated date, maintained by hand, not a live feed.
+`consensus[]` is the field that is easy to leave out and impossible to add retroactively. Questions
+5–7 read the *previous* report's per-fund weights; a report carrying only the membership list cannot
+answer them next quarter.
 
-### `fund_report` — the primary artifact (SF-13)
-
-This is what the app computes and what the user downloads. Everything questions 5–7 will need next
-quarter must be in it, or the longitudinal feature breaks for anyone holding an older file.
-
-```
-schema_version
-generated_at
-fund      { label?, as_of, source_filename?, mapping_name? }
-benchmark { id, name, as_of, source_note }
-holdings[]      { ticker, name?, weight_raw, weight_normalised }   ← required for Q5–7
-comparison {
-  fund_only[]      { ticker, name?, weight_normalised }
-  benchmark_only[] { ticker, name?, weight_normalised }
-  shared[]         { ticker, name?, weight_fund, weight_benchmark, difference }
-  totals { fund_rows_read, fund_rows_compared, fund_weight_sum_raw,
-           benchmark_weight_sum_raw, fund_names, benchmark_names, shared_names }
-}
-excluded[] { ticker_or_identifier, reason_code, weight_raw }        ← INV-3
-blockers[] { code, message, remedy, subjects? }
-```
-
-`holdings[]` is the field that is easy to leave out and impossible to add retroactively. Questions
-5–7 need the *previous* report's full per-ticker weights; a report carrying only the comparison
-cannot answer them.
-
-`fund.label` is user-supplied, optional, and never enters a computation — FF D-02's rule. See
-SF-O-05 before defaulting it from a filename.
+`funds[].label` is user-supplied and never enters a computation (FF D-02) — but unlike v1 it is
+*required*, because a report about several funds has to be able to tell them apart.
 
 ### `holdings_mapping`
 
-Deliberately much smaller than First Floor's `ColumnMapping`. No option fields, no expiry
-conventions, no multiplier.
-
-```
-schema_version  name  delimiter?  header_row?  account_column?
-match? { filename?, headers[], preamble[]? }
-columns { ticker, name?, weight, asset_class?, market_value? }
-weight_unit?     'percent' | 'fraction'   (default: detect, §5.4)
-equity_markers?  cash_markers?  option_markers?
-shape_heuristics?         classify non-equity rows from the identifier's shape (§5.3)
-ticker_exchange_suffixes? market codes to drop before §5.1 canonicalises (SF-24)
-```
-
-Ship one per known issuer in `examples/mapping_*.json` (SF-07's rule applied to formats: a new
-issuer is a JSON file, never a branch — FF D-17, FF D-41).
-
-**Eleven ship.** iShares, JPMorgan (two — the same issuer exports two header rows), the multi-fund
-daily format, and, from the third pass: State Street SPDR, First Trust, VanEck, Dimensional, Invesco,
-and Fidelity (two — the fund page is copied by hand and the headings arrive capitalised or not; the
-recogniser ignores case, the reader looks columns up by their exact name and does not).
-
-**Omit `weight_unit` when the same file can arrive in two units.** First Trust stores `0.1097` in a
-cell formatted `0.00%`, so the workbook holds a fraction and Excel's Save As writes `10.97%`. Stating
-the unit makes the mapping right for one route and wrong for the other; §5.4's detection is right for
-both (SF-25).
+Unchanged in shape from v1, and now serving two masters: `detect.ts` synthesizes one from a file's
+own headings, and the eleven in `examples/` refine it where the issuer is recognised (SF-34). Still
+data — supporting an issuer better is a JSON file, never a branch.
 
 ---
 
@@ -300,438 +241,363 @@ both (SF-25).
 The edge case that motivates each rule is given with it, because a rule without its counterexample
 gets optimised away by the next person.
 
-### §5.1 · Ticker canonicalisation
+### §5.1 · The join key
 
 ```
-canonical(t) = t.trim().toUpperCase().replace('-', '.').replace('/', '.')
+normalise(t) = t.trim().toUpperCase()
+                .replace(/[-\/ ]/g, '.')
+                .replace(/[^A-Z0-9.]/g, '')
+                .replace(/\.+/g, '.')
+                .replace(/^\.+|\.+$/g, '')
 ```
 
-That is the whole rule (SF-08). It is `clean_ticker` from `fundprofiler_beta_foundation.py`.
+- `BRK.B`, `BRK-B`, `BRK/B` and `BRK B` all become `BRK.B`.
+- `GOOG` and `GOOGL` must **not** merge. Different securities, different weights.
+- `100 HK` becomes `100HK`, fails `isUsableTicker` on its leading digit, and is **disclosed** rather
+  than compared. v1 carried it into the comparison as a name every other fund was missing;
+  disclosure is the better of the two wrong answers (SF-29).
+- `BRKB` reaches `BRK.B` only through the squash fallback in §5.9, never through this function.
 
-- `BRK/B` (xt export) and `BRK.B` (Slickcharts) must join. `BF.B` is the other affected S&P name.
-- `GOOG` and `GOOGL` must **not** merge. Both appear in both snapshots, at different weights.
-- `100 HK`, `22UA GR`, `285A JP` (xt export) pass through unchanged. They are real foreign-listed
-  equities that will never match a US benchmark — a correct "held, not in the index" answer, not an
-  error and not a row to exclude.
-- An empty ticker after canonicalisation makes the row unreadable (INV-4), disclosed under INV-3.
+A *second*, looser rule runs earlier, inside `holdings.ts`: `canonicalTicker` plus
+`isReadableIdentifier`. It admits things this one refuses, because at reading time those are rows
+the file really contains and INV-3 requires them accounted for. The two compose safely in that
+order and `tickers.ts` says why.
 
-**One qualification, and only where a mapping asks for it (SF-24).** Dimensional writes every
-domestic ticker with a market code after it — `DG US`, `TRS US`, some truncated to `PSKY U` — so the
-code says which *file* this is, not which market the security trades on. Read literally, DXUV
-overlaps the S&P 500 on 5 names and 3.12% of its weight, against 406 names and 66.75% once the code
-is dropped. `holdings_mapping.ticker_exchange_suffixes` names the codes; `stripExchangeSuffix` runs
-**before** the rule above rather than instead of it, so `UHAL/B U` becomes `UHAL/B` and then
-`UHAL.B`. It is opt-in, counted on `HoldingsFile.tickers_shortened`, and said out loud in the mapper
-view.
+Do not join on names. `ALPHABET INC-CL A -`, `Alphabet Inc` and `Alphabet Inc. Class A Common Stock`
+are one company in three files, and no normalisation reconciles them.
 
-This is never a tool for reaching a match. `100 HK` stays `100 HK`; stripping `HK` would invent a US
-holding, which is worse than the miss it fixes.
+### §5.2 · Raw ingestion
 
-Do not join on names. `ALPHABET INC-CL A -`, `Alphabet Inc`, and
-`Alphabet Inc. Class A Common Stock` are one company in three files here, and no normalisation
-reconciles them. Names are carried for display only.
+Sniff the delimiter over `, ; \t |`, scored on how *consistently* each splits the file rather than
+how many fields it makes — a comma inside a quoted company name in a semicolon-separated file wins a
+raw count and loses a consistency test. Weight the score by the modal width, or a delimiter absent
+from the file scores perfectly by finding one column everywhere.
 
-### §5.2 · Parsing a Slickcharts snapshot
+Then **pad every row to the width of the widest row before looking for a header.** A preamble line
+like `Fund Holdings as of, Aug 19 2026` is two cells wide and the table under it is nine; a reader
+that locks the column count from the first row discards the holdings table entirely, which is a
+total data loss dressed as a successful parse.
 
-Both files are markdown tables pasted from Slickcharts. Format:
+Keep blank rows. Closing a gap moves every row index below it.
 
-```
-| \# | Company | Symbol | Weight | Price | Chg | % Chg |
-| ----- | ----- | ----- | ----- | ----- | ----: | ----: |
-| 1 | [NVIDIA Corp](https://…/NVDA) | [NVDA](https://…/NVDA) | 7.62% | 220.11 | \-4.90 | \-2.18% |
-```
+### §5.3 · A table pasted one cell per line
 
-Rules:
+Copying a rendered web table often yields one value per line. Attempt recovery only when the file
+has 14+ rows **and at most one populated cell per row across the whole file** — tested on populated
+cells rather than grid width, because an indent splits the paste into an empty column and a value
+column and a width test misses every indented paste.
 
-1. **Split on `|` and index by raw position, after dropping the leading and trailing empties only.**
-   The prototype filters *all* empty cells before indexing `parts[3]`, so one blank cell in any row
-   silently shifts the weight column onto the price. This is the single most dangerous line in the
-   prototype; do not port it.
-2. Skip the alignment row (cells matching `^:?-+:?$`) and any blank line.
-   `nasdaq100_slickchart.txt` opens with two blank lines.
-3. Header cells are escaped (`\#`). Negative numbers are escaped (`\-4.90`). Strip a leading `\`
-   before parsing anything.
-4. Ticker comes from the Symbol column as `[SYM](url)`; fall back to the bare cell if unlinked.
-   Company name comes from the Company column the same way — it is display-only per §5.1.
-5. Weight is the Weight column with `%` stripped, parsed as a percent.
-6. A row whose weight does not parse is skipped and counted. Never silently dropped.
+Sweep candidate widths from the first numeric cell, then 2–16. A width validates when the remaining
+cells divide evenly, the presumed header names a ticker column **and** a weight-or-value column,
+and — the test doing the real work — at least 80% of the values under that heading parse as numbers.
 
-Expected results, which are the Phase 1 gate: **503** S&P constituents, **102** NASDAQ-100
-constituents (both indices list dual share classes separately). Weights sum near 100 — the S&P tail
-is quantised at `0.01%` across a hundred-odd names, so do not assert an exact total.
+If nothing validates, return the grid untouched and let it fail downstream normally. A narrow file
+that is genuinely narrow must not be mangled into a wide one.
 
-Parsing runs at build time (`scripts/build-benchmarks.mjs`), emitting `benchmarks.generated.ts`. The
-core stays pure and reads no files — FF D-36's pattern, for the same reason: a browser bundle cannot
-read a `.txt` off disk. A test that regenerates and compares prevents drift.
+### §5.4 · Column vocabularies
 
-### §5.3 · Deciding which rows are equity
+Substring containment against a normalised cell, never equality. The lists are in `aliases.ts` and
+are **data**: a new issuer is an array entry, never a branch.
 
-This is where the real variation lives, and it must be got right before anything downstream means
-anything (SF-09).
+`pickColumn` walks the **aliases**, not the columns, in two passes (exact, then containment). This
+is load-bearing. Walking the columns makes the answer depend on which heading the issuer put first,
+so `Identifier, Ticker` reads the identifier and `Ticker, Identifier` reads the ticker — the same
+two columns, two different answers. Several issuers carry both, with `Identifier` holding a FIGI or
+a CUSIP, so `identifier` is last in the ticker vocabulary and only a file with nothing else reaches
+it (First Trust, where it *is* the symbol).
 
-**When the file has an asset-class column, use it — but check option markers first.** JPMorgan's
-`Security Type` column contains `EQUITY CALL OPTION` and `EQUITY PUT OPTION` alongside
-`DOMESTIC COMMON STOCK`. A naive "does it contain *equity*" test classifies both option types as
-equity. Order is load-bearing: options, then cash and money-market, then equity.
+### §5.5 · Finding the table
 
-Observed vocabularies, which the shipped mappings must cover:
+Score each row: +2 for a ticker alias, +2 for a weight alias, +1 for a value alias, plus a width
+bonus capped at six cells and divided by a hundred so it only ever breaks a tie. A row qualifies
+only with a ticker alias **and** a weight-or-value alias — a name column alone is not a header, and
+preamble lines are full of the word "holdings".
 
-| File | Column | Values |
-|---|---|---|
-| iShares (`IVVB`, `TEND`) | `Asset Class` | `Equity`, `Futures`, `Money Market`, `Cash`, `Cash Collateral and Margins`, `Other Derivatives` |
-| JPMorgan | `Security Type` | `DOMESTIC COMMON STOCK`, `REIT`, `EQUITY CALL OPTION`, `EQUITY PUT OPTION`, `MONEY MARKET`, `CURRENCIES` |
-| VanEck (`SMH`, `TRUN`) | `Asset Class` | `Stock`, `Cash Bal`, `Cash` |
-| Invesco | `Class of shares` | `Common Stock`, `Real Estate Investment Trust`, `Money Market Fund, Taxable`, `Uninvestible Cash`, `Currency` |
-| State Street SPDR, First Trust, Dimensional, Fidelity | *(none)* | — |
-| xt | *(none)* | — |
+**Find every header row, not just the best.** Some files stack tables: a feeder block naming the
+fund itself and its cash, then the header repeated for the real holdings. Reading from the first
+header to end of file concatenates both, weights sum to ~200%, and renormalisation halves every
+position — a wrong answer that looks entirely reasonable. Take the largest block and **name the
+others in a warning**; a block is sized by rows it would contribute (a usable ticker and a parseable
+number), not by populated cells, or the label line between two tables counts as a row of the first.
 
-`REIT` is equity. `CURRENCIES` and `Futures` are not.
+If no row qualifies, raise a blocker naming the file. Do not guess.
 
-Two traps in that table. Invesco spells `Real Estate Investment Trust` out, which does not contain
-the default `reit` marker, so without the mapping saying so a fund's whole property sleeve falls to
-`other_non_equity`. And First Trust has a `Classification` column that looks like an asset class and
-is a GICS sector — `Software`, `Information Technology` — so mapping it to `asset_class` sends
-*every* holding to `other_non_equity`. A column is only an asset class if its vocabulary is row
-kinds.
+**The as-of date** comes from the preamble: a labelled date (`as of`, `as at`, `holdings date`,
+`effective date`, `report date`) wins outright; failing that any parseable date, recorded as the
+weaker reading it is; failing that the file name, weaker still. Formats: `YYYY-MM-DD`,
+`MM/DD/YYYY`, `Month D, YYYY`, `D-Mon-YYYY`. The source is always recorded.
 
-**Where the shape heuristics must stay off.** They read the identifier and the name together, so a
-file whose tickers carry a market code trips them: `DG US` + `DOLLAR GENERAL CORP` contains
-"us dollar", and `TRS US` matches the total-return-swap test. Dimensional loses three real holdings
-to that. Where the rows the heuristics would have caught carry no ticker anyway — as Dimensional's
-cash and currency-contract lines do — they are disclosed as unreadable either way, which is the safer
-of the two wrong answers. Prefer a disclosed miss to a silent exclusion.
+### §5.6 · Numbers
 
-**When there is no asset-class column, classify from the identifier's shape.** `xt_holdings.csv` has
-4,761 rows across 179 accounts and no type column at all. Reject:
+`7.24%`, `1,234.00`, `$1,234`, `(0.55)` for an accounting negative. **Anything unparseable fails to
+null, never to zero** — a zero weight and an unknown weight are opposite claims, and the row is
+excluded downstream with its reason rather than held at 0%. A cash label in a numeric column is
+null too, which the vendored `parseNumber` cannot know; `parseValue` wraps it.
 
-- OCC-style contracts — `2VOO  280331C00645350`, `2SPX  280331P…`. Use the vendored
-  `optionNames.ts` to recognise them; that is its only job here.
-- Total-return swaps and autocalls — `AAPL TRS 03292029`.
-- Cash lines — `Cash&Other`, and the file's money-market flag column when the mapping names one.
-- Bare 9-character CUSIPs with no ticker — `912797TY3` (a Treasury bill), `8AMMF0JA0` (a bank MMDA).
-  A CUSIP-shaped identifier in a ticker column means the issuer had no ticker to give.
+**Precision** is the *modal* decimal count over the first 400 values, not the maximum — one stray
+six-place value in a file of two-place values is a stray, and taking the maximum credits the fund
+with a precision it does not have. A fund publishing `d` places has a floor of `50 × 10⁻ᵈ` basis
+points: two places gives 0.5bp.
 
-Everything surviving is equity. This is a mapping-data question, not a code question (FF D-17): the
-markers live in `holdings_mapping.equity_markers` / `cash_markers` / `option_markers`, and the shape
-heuristics are a named, optional strategy the mapping switches on — never a per-issuer branch.
+### §5.7 · Rows that are not equity
 
-**Every rejection records its reason** into `excluded[]` with a `reason_code`, its raw weight, and
-its identifier (INV-3). `rows_read == rows_compared + rows_excluded + rows_unreadable` is a test.
+Three kinds of evidence, in order of how far they can be trusted:
 
-### §5.4 · Reading and normalising weights
+1. The ticker is a known cash placeholder.
+2. The ticker starts with a digit. No US equity symbol does; identifiers that do are bookkeeping.
+3. The security name matches a non-equity phrase — with **word boundaries**, since this is the
+   loosest test: `CASH` as a standalone word, never a name containing those four letters
+   (`Cashmere Textiles` is a company).
 
-**Read the published column (SF-11).** `Weight (%)` → `100.36`. `% of Net Assets` → `8.59%`.
-`Weightings` → `0.92%`. The vendored `parseNumber` handles all three.
+Some placeholders are also real symbols: `CASH` is Pathward Financial, `USD` is a leveraged fund.
+For those the ticker alone is not evidence and the name must corroborate, or the app deletes a real
+holding and calls it housekeeping.
 
-**Detect the unit unless the mapping states it.** A column whose values are mostly above 1 and whose
-total is near 100 is percent; a column totalling near 1 is a fraction. When ambiguous, prefer what
-the mapping says, and when the mapping says nothing, prefer percent and record the assumption as an
-INV-1 assumption line.
+Where a recognised mapping names an asset-class column, `holdings.ts` applies that too, and the two
+together are stricter than either alone. Order there is load-bearing: options, then cash, then
+equity — `EQUITY CALL OPTION` contains `EQUITY`. This is the difference that made the port disagree
+with its own oracle (§11).
 
-**Preserve what the file says.** Weights above 100% (`IVV` at `100.36` in `IVVB_holdings.csv`) and
-negative weights (a short call at `−16.76%` in the xt export) are real and are not clamped, dropped,
-or absolutised. If a negative weight survives §5.3 into the equity set — a short equity position —
-it stays negative and the report says so.
+**Every rejection records its reason, its identifier and its weight** (INV-3).
 
-**Normalise both sides over compared rows only, and report both raw sums (SF-12).**
+### §5.8 · Loading one fund
 
 ```
-w_norm(i) = w_raw(i) / fsum(w_raw over compared rows)
+grid → vertical-paste recovery → block detection → issuer recognition
+     → readHoldings → weight basis → non-equity classification
+     → duplicate folding → renormalisation → resolution floor
 ```
 
-Use `fsum`, not `+=`. The raw sums go into `comparison.totals` and onto the page, because they are
-the honest signal that scaling did something: a fund whose equity rows sum to 64% has had a large
-adjustment applied, and the reader is owed that fact.
+Recognition runs against the **original text**, not the extracted block. A shipped mapping states
+the header row it expects and that number refers to the file as the issuer wrote it; handing it a
+block whose header is row 0 points every mapping at the wrong line, and recognition then silently
+never fires for any file with a title above its table — which is most of them. This was a real
+defect, found by the oracle comparison.
 
-Guard the zero denominator — a file with no compared equity rows blocks the comparison with a
-remedy (INV-2), and does not divide.
+**Weight basis** (SF-28): `auto` prefers a market-value column because a disclosed percentage
+rounded to two places cannot express better than half a basis point. Record which was used per fund;
+mixing across a set is a warning, not an error. The disclosed column still sets the precision even
+when the values come from market value, because it states what the issuer chose to publish; a fund
+read from market value has no rounding floor at all.
 
-### §5.5 · The four comparisons
+**Renormalise over the equity rows only, after the exclusions, and report the raw sum.** That is why
+the exclusions happen first: leave cash in and the base every real position is divided by is
+inflated, so a fund simply holding more cash reads as below the group on every single name — true
+arithmetic, false answer, and systematic enough to look like a finding.
 
-Given `F` and `B` as maps from canonical ticker to normalised weight:
+Fold duplicate tickers by summing. A fund can list one name on several rows.
 
-| Q | Answer |
-|---|---|
-| 1 | `keys(F) \ keys(B)`, each with its fund weight, sorted by weight descending |
-| 2 | `keys(B) \ keys(F)`, each with its benchmark weight, sorted by weight descending |
-| 3 | `keys(F) ∩ keys(B)`, with both weights |
-| 4 | for each shared ticker, `difference = w_F − w_B`, sorted by `abs(difference)` descending |
+### §5.9 · One security across issuers
 
-Sort orders are part of the spec, not a UI preference — the JSON and the page must agree (INV-5), and
-"largest difference first" is the order that answers the question the user asked.
+Bucket the union by squashed form. Then, per bucket:
 
-Differences are reported in the same unit as the weights, and the copy names the unit explicitly:
-*"1.0 percentage points"*, never *"1.0%"*, which reads as a relative change.
+- One spelling → that is the name.
+- **Any single fund lists two of them** → they are different securities to that issuer. Flag as
+  ambiguous and merge nothing.
+- Otherwise → notations of one holding. Canonical is the spelling most funds use, ties to the dotted
+  form.
 
-Ties break on ticker, ascending, so output is deterministic.
+That middle rule is the whole thing, and the specification only gestures at it. With no index to
+appeal to, both spellings appear in the union, so a squash test alone cannot tell one security
+written twice from two securities. Record every rewrite. **A silent incorrect merge is far worse
+than a membership exception the reader can see and check.**
 
-### §5.6 · The three longitudinal comparisons
+### §5.10 · The engine
 
-Input is a previously downloaded `fund_report` document plus the current one. Both are validated
-first; a version mismatch is refused with a remedy, never coerced (SF-14, INV-2).
+For company `t` with holder set `H`:
 
-Operating on `previous.holdings[]` and `current.holdings[]`, keyed on canonical ticker:
+```
+mean(t)        = fsum(w_f for f in H) / |H|        ← holders only (SF-30)
+delta_bp(f)    = (w_f − mean) × 100                ← 1 percentage point = 100 bp
+peer_delta(f)  = (w_f − (Σ_H − w_f)/(|H|−1)) × 100 ← leave-one-out (SF-31)
+verdict(f)     = |delta_bp| ≤ tolerance ? in_line : delta_bp > 0 ? above : below
+missing_from   = the funds not in H                ← membership, its own section
+```
 
-| Q | Answer |
-|---|---|
-| 5 | in previous, not in current — with the weight it *had*, per the directive |
-| 6 | in current, not in previous — with the weight it *now has* |
-| 7 | in both — `w_current − w_previous`, sorted by absolute change |
+`peer_delta = delta × |H| / (|H| − 1)` exactly. It is an identity, so it is a test.
 
-Carry both `fund.as_of` dates into the output and print them together. A comparison across an
-unknown interval is not interpretable, and the user is the only one who knows whether three months
-or three years passed.
+`tolerance` is the **coarsest** resolution in the set, floored at 0.05bp, or an explicit override
+that records itself as explicit (SF-32). A comparison is only as fine as its bluntest instrument.
 
-Comparing a report against itself must produce three empty lists. That is the Phase 4 gate.
+Sorting is part of the spec, not a UI preference — the JSON and the page must agree (INV-5).
+Membership by mean weight among holders descending; the deviations view by `|peer_delta|`
+descending; ties on ticker ascending everywhere, so output is deterministic.
 
-Refuse — with a remedy, not an error — to compare reports built against different benchmarks, or
-reports whose `fund.label` differs when both are present. Both are more likely a mis-picked file than
-an intention.
+Every sum uses `fsum` (FF D-33).
 
-### §5.7 · Blockers
+**The snapshot-date check.** A share has one closing price on one day, so funds whose files are from
+the same day must imply the same prices for the names they share — market value ÷ shares. A
+systematic gap says the files are from different days whatever they are labelled, and it needs no
+external price source, which is what makes it worth doing in an app that fetches nothing. Issuers
+publish on different cadences; some daily, some monthly a fortnight after month end.
 
-Second Floor's own `BLOCKERS` constant, in the vendored `diagnostics.ts` shape. Each carries a
-message in the report's own voice and a required remedy (SF-15). Minimum set:
+### §5.11 · The same funds, a quarter apart
 
-| Code | When | Remedy names |
-|---|---|---|
-| `no_weight_column` | Mapping found no weight column | Which column holds the percentages |
-| `no_ticker_column` | Mapping found no ticker column | Which column holds the symbols |
-| `no_equity_rows` | Every row was excluded by §5.3 | That this file may hold no direct equity — see SF-10 |
-| `zero_weight_sum` | Compared weights sum to zero | Checking the weight column selection |
-| `unrecognised_format` | No shipped mapping read the file | The manual mapper |
-| `benchmark_unavailable` | Named benchmark not in the bundle | Which benchmarks are bundled |
-| `report_version_mismatch` | Previous report's minor differs | Re-running the older file through the current app |
-| `benchmark_mismatch` | Two reports, two benchmarks | Comparing like with like |
+Operating on two `consensus_report` documents, per fund, keyed on ticker: what is in the previous
+and not the current (at the weight it had), what is new (at the weight it now has), and how far the
+rest has moved. Carry both dates and print them together — a change over three months and the same
+change over three years are different things.
+
+Refuse, with a remedy, a version mismatch or a differing set of funds. A report against itself must
+produce three empty lists per fund.
+
+### §5.12 · The bundle
+
+The oracle wrote a dated folder of CSVs, a JSON manifest and a text readme. A static page has no
+filesystem, so the equivalent is one stored zip under the same names, plus the report document
+itself so the reader has the thing this app reads back. Fixed timestamps, so the same report builds
+to the same bytes.
 
 ---
 
 ## §6 · Build order
 
-Each phase has a gate. Run the gate; do not assume the phase. First Floor found a real determinism
-defect (FF D-33) the first time it ran Gate 0, which is the argument for this whole structure.
+Each phase has a gate. Run the gate; do not assume the phase.
 
-### Phase 0 — the repository
-`git init`. Workspace `package.json`, `tsconfig.base.json`, `tsconfig.json`, `LICENSE` (MIT),
-`LICENSE-CONTENT` (CC BY 4.0), `.gitignore`. Vendor the six modules with provenance headers (SF-17).
-Write `scripts/check-vendored.mjs`.
-
-**Gate:** `tsc --build` clean. `check-vendored.mjs` passes. `export_fund_profiler/` is excluded from
-workspaces and tsconfig references.
-
-### Phase 1 — benchmarks
-`tickers.ts`, `benchmarks.ts`, `benchmark_constants/benchmarks.json`, `build-benchmarks.mjs`,
-`schemas/benchmark.schema.json`.
-
-**Gate:** S&P parses to exactly 503 constituents, NASDAQ-100 to exactly 102. `BRK.B` and `BF.B`
-present; `GOOG` and `GOOGL` both present and distinct. Weights sum within 0.5 of 100 on both. `BRK/B`
-canonicalises to `BRK.B`. Regenerating `benchmarks.generated.ts` produces no diff.
-
-**Snapshot dates (SF-23):** both current snapshots were captured **2026-08-18**. That is the `as_of`
-for `sp500` and `nasdaq100` in the manifest. It is the date the transcription was taken, not an index
-effective date — Slickcharts publishes neither, and the `source_note` must not imply otherwise.
-
-For any *future* benchmark: the date is asserted by the maintainer in the manifest, never derived
-from the file's modification time, which records when the file was last touched by anything at all
-and would produce a confident wrong date on a fresh checkout. A benchmark with no assertable date
-fails schema validation loudly rather than defaulting.
-
-### Phase 2 — holdings
-`holdings.ts`, `schemas/holdings_mapping.json`, one `examples/mapping_*.json` per known format,
-`generate-mappings.mjs`.
-
-**Gate:** all five files in `export_fund_profiler/template_input_csv_set/` read end to end.
-Specifically: `IVVB_holdings.csv` yields exactly one equity row (`IVV` at `100.36`) and excludes the
-options, futures, money market and cash-collateral rows with reasons. `TEND_holdings.csv` likewise.
-Both JPMorgan files yield their common-stock and REIT rows and exclude `EQUITY CALL OPTION` and
-`EQUITY PUT OPTION` — the §5.3 ordering trap. `xt_holdings.csv` splits on its `Account` column into
-179 funds, and one selected account reads correctly with OCC contracts, TRS lines, CUSIP-only rows
-and `Cash&Other` all excluded by shape. `100 HK` survives as equity. INV-3's row identity holds on
-every file.
-
-### Phase 3 — the comparison
-`compare.ts`, `report.ts`, `schemas/fund_report.schema.json`, `schema/validate.ts`.
-
-**Gate:** property tests, following FF D-40's argument that a conventional statistic is better
-checked by algebra than by a frozen number — these hold for compositions nobody has written down.
-- Identical compositions → both exclusive lists empty, every difference zero.
-- Disjoint compositions → intersection empty, both exclusive lists complete.
-- Rescaling either side by a constant changes no normalised difference.
-- Relabelling (permuting row order) changes no output.
-- `sum(differences over shared) + sum(fund_only) − sum(benchmark_only) == 0` to `fsum` precision.
-
-Plus one golden case: run `fundprofiler_beta_foundation.py` against SPY-style holdings and the S&P
-snapshot, and reproduce its shared-ticker differences. The prototype is a test oracle and is retired
-once the port passes (FF D-14) — do not maintain it as a second implementation.
-
-### Phase 4 — longitudinal
-`longitudinal.ts`.
-
-**Gate:** a report differenced against itself yields three empty lists. A hand-built pair in
-`fixtures/` reproduces known adds, drops and drifts. A version-mismatched pair is refused with a
-remedy. A benchmark-mismatched pair is refused with a remedy.
-
-### Phase 5 — copy
-`packages/copy`. The plain deck (SF-20), `render.ts` producing Markdown, the `Deck` type that fails
-compilation when a metric has no copy.
-
-**Gate:** `lintDeep` clean over the whole deck (INV-7). Every one of the seven questions has copy.
-Rounding appears in `render.ts` and nowhere in `core`.
-
-### Phase 6 — the page
-`packages/web`, `index.html`, `styles.css`, the fonts, the views. §8 governs the styling.
-
-**Gate:** the SF-18 assertion — no `url()` in the built stylesheet that is not a `data:` URI.
-Devtools network tab is empty after load (INV-6). The page works from `file://`. Full keyboard
-navigation. Legible at 200% browser zoom without horizontal page scroll — tables scroll inside their
-own container, per the `scroll-x` wrapper in the vendored `dom.ts`. Colour-blind check: every
-coloured cell also carries a sign or a word (SF-21).
-
-### Phase 7 — deployment
-`.github/workflows/pages.yml`, building and publishing one self-contained static directory with
-relative paths throughout (SF-19).
-
-**Gate:** the built output works opened from `file://` **and** served from a project subpath
-(`/second-floor/`). No absolute asset paths. No secret in the workflow, in the bundle, or in the repo
-— `grep -riE 'api.?key|secret|token'` over the built output returns nothing (SF-03).
+| Phase | What | Gate |
+|---|---|---|
+| A | Specs into `docs/`, oracle into `reference/` | Build clean, v1 tests still green |
+| B–C | `grid`, `verticalPaste`, `aliases`, `detect`, `numbers`, `classify`, `fundset` | Every fixture yields a header row and a working mapping; the paste fixture recovers; the stacked fixture names its unused block; INV-3 holds on all |
+| D | `matching`, `consensus` | The algebraic properties, including `peer = delta × n/(n−1)` exactly; the frozen oracle vectors; the squash collision stays unmerged |
+| E–F | `consensusReport`, schema, `bundle`, `longitudinal` | Round-trip `deepEqual`; a v1 report refused with a remedy; the zip's central directory reads back; a report against itself yields nothing changed |
+| G | The copy deck | `lintDeckDeep` clean over the whole deck; every section has all four fields; rounding only in `render.ts` |
+| H | The page | The `url()` assertion; no network primitive in the bundle; only allowed origins; `file://` works; keyboard navigation; 200% zoom; colour never alone |
+| I | Docs, and the removals | `grep -ri benchmark` finds only history; fresh-clone run with nothing skipped |
 
 ---
 
 ## §7 · Prose rules
 
-The copy is a deliverable, not decoration. The directive asks for intentional over-emphasis on
-clarity, and the audience is the reason.
+The copy is a deliverable, not decoration.
 
-**Replace jargon with mechanism, never with a verdict.** This is First Floor's governing rule and it
-transfers directly. Not *"overweight NVDA"* — that is jargon. Not *"dangerously concentrated"* —
-that is a verdict. Instead: *"This fund holds NVDA at 8.59% of its money. The S&P 500 holds it at
-7.62%. So the fund has about 1.0 percentage points more in NVDA than the index does."*
+**Replace jargon with mechanism, never with a verdict.** Not *"overweight NVDA"* — jargon. Not
+*"dangerously concentrated"* — a verdict. Instead: *"This fund puts 8.59% of its money in NVDA. The
+others average 7.62%. So it holds about 1 percentage point more than they do."*
 
-**Banned words**, lint-enforced, word-boundary matched. First Floor's list —
-*protect, protected, safe, guarantee, guaranteed, should, will, ensures* — plus Second Floor's
-additions for weighting verdicts:
+**Banned words**, lint-enforced, word-boundary matched. First Floor's list — *protect, protected,
+safe, guarantee, guaranteed, should, will, ensures* — plus Second Floor's:
 
 ```
 overweight, underweight, overexposed, underexposed, concentrated, diversified,
 risky, safer, better, worse, outperform, underperform, recommend, avoid
 ```
 
-Some of these are legitimate technical terms. That is the point: they are legitimate to a specialist
-and misleading to this audience, who will read *"concentrated"* as a warning and *"diversified"* as
-an endorsement. Say the number instead.
+Some are legitimate technical terms. That is the point: legitimate to a specialist, misleading to
+this reader, who hears *"concentrated"* as a warning and *"diversified"* as an endorsement.
 
-**Say the unit.** A weight difference is *"1.0 percentage points"*. Written as *"1.0%"* it reads as a
-1% relative change, which is a different and much smaller quantity.
+**Run `lintDeckDeep`, not the vendored `lintDeep`.** The vendored matcher knows First Floor's eight
+words only; Second Floor's seventeen live in `banned.ts` because the vendored file is not edited in
+place. Nothing joined the two until v2, so the deck was being checked against half the list —
+exactly the half this app's vocabulary invites (SF-33). There is a test asserting the vendored lint
+alone is insufficient.
 
-**Explain the thing before naming it.** If a term must appear, the mechanism comes first and the term
-second, in parentheses. Never the reverse.
+**Say the unit.** A difference is *"1.0 percentage points"*. Written *"1.0%"* it reads as a 1%
+relative change, a different and much smaller quantity.
 
-**Typographic apostrophes and inner quotes** (`’` and `‘…’`) throughout the copy deck. The strings
-are single-quoted, so a straight apostrophe closes the string and breaks the build — a convention
-with teeth, borrowed from First Floor.
+**Explain the thing before naming it.** A basis point is introduced as *a hundredth of a percentage
+point* before any table relies on it, and there is a test that the explanation precedes the reliance.
 
-**Every figure states what would change it.** The `Deck` shape carries `mechanism`,
-`whatWouldChangeIt`, and `whenAbsent` for each metric, and all three are required. `whenAbsent` is
-the sentence printed instead of the figure when a blocker fires, and it is why INV-2 is possible to
-honour in the UI rather than merely in the data.
+**Typographic apostrophes and inner quotes** throughout. The strings are single-quoted, so a straight
+apostrophe closes one and breaks the build — a convention with teeth. `lintTypography` catches the
+half that would not break it: a straight double quote.
+
+**Every figure states what would change it.** `Section` carries `mechanism`, `whatWouldChangeIt` and
+`whenAbsent`, all required. `whenAbsent` is printed instead of the figure when a blocker fires, and
+it is why INV-2 can be honoured in the interface rather than only in the data.
 
 ---
 
 ## §8 · Styling
 
-Dark-mode modern newspaper, consistent with First Floor — this app is presented as a member of a
-family and must look like one.
+Dark-mode modern newspaper, consistent with First Floor.
 
-**Faces (SF-18).** Arvo for the wordmark and all headings. Newsreader for body text. A monospace
-stack for tickers and any column of aligned figures. All self-hosted, base64'd into the stylesheet at
-build time, never linked.
+**Faces (SF-18).** Arvo for the wordmark and headings, Newsreader for body, a monospace stack for
+tickers and aligned figures. Self-hosted, base64'd into the stylesheet at build time, never linked.
 
-**Size.** Body text at a minimum of `1.125rem` (18px) with `line-height: 1.6`. Measure capped at
-`68ch`. Table figures may drop to `1rem` but no smaller. These are numbers because "reasonably large"
-is not a specification, and because the audience skews toward readers over forty.
+**Size.** Body text at `1.6875rem` with `line-height: 1.6`, measure capped at `68ch`. **Every other
+size is derived from `--body-size`** rather than written out; v1 set the body from a token and then
+wrote thirty literals, which is how a stylesheet ends up with a nominal scale nothing follows. The
+wordmark is deliberately outside that scale and keeps its own clamp — the masthead is the one thing
+that should not shrink with the text.
 
-**Colour (SF-21).** A restrained dark palette: near-black ground, warm off-white text at a contrast
-ratio of at least 7:1, one accent. Colour encodes **direction only** — held above the benchmark,
-held below it — and never magnitude. Gradients are not used for text under any circumstances; the
-directive is explicit that they have been impairing legibility.
+**Colour (SF-21).** Near-black ground, warm off-white text at 7:1 or better, one accent. Colour
+encodes **direction only** — held above the group, held below it — and never magnitude. Gradients
+are never used for text.
 
-Colour never carries meaning alone. Every coloured cell also carries a sign (`+1.0`) or a word, so
-the report survives greyscale printing and readers who do not distinguish red from green.
+Colour never carries meaning alone. Every coloured cell also carries a sign (`+1.0`) or a word.
+`web/src/table.ts` builds those cells with their class rather than painting a plain table afterwards
+— the alternative needed DOM query methods the vendored test shim lacks, so the coloured half of the
+report would only ever have been exercised in a browser. `carriesDirectionInText` is the assertion.
 
-**Theme.** Define the palette as tokens on `:root`, redefine under
-`@media (prefers-color-scheme: light)` if a light mode ships. Give `body` an explicit background;
-never let it inherit.
+**The accent marks the fields as well as the links.** v2 asks for several files scattered down a
+long page, and a field that looks like a rule gets walked past. Only the border moves; the fill
+stays, so contrast is unchanged, and focus is told from rest by outline width rather than hue.
 
-**Layout.** One column. Each of the seven questions is a section with the question itself as the
-heading, in the user's words — *"What does this fund hold that the index doesn't?"* — not a
-technical label. Wide tables scroll inside their own `overflow-x` container and never push the page
-sideways.
+**Layout.** One column. Each section is headed with the question the reader is asking, in their
+words. Wide tables scroll inside their own `overflow-x` container and never push the page sideways.
 
-**Instructions in place (SF-22).** How to download a holdings file from an issuer's page appears on
-the intake view, describing the path — issuer site, fund page, the *Holdings* or *Portfolio* tab, the
-export link — rather than linking it, because issuer URLs rot. How to save the report JSON and bring
-it back appears on the report view, next to the download button, at the moment the user has a file
-to save.
+**Instructions in place (SF-22).** How to get a holdings file appears on the intake, describing the
+route rather than linking it, because issuer URLs rot. The tutorial is the one exception and prints
+four links under the date they were checked (SF-37), because v2 has no dropdown to fall back on and
+a first-time reader with nothing to click is the person this model loses.
 
 ---
 
 ## §9 · Fixtures and test data
 
-**Development targets** are the five real exports in
-`export_fund_profiler/template_input_csv_set/`. They are read-only reference; do not modify them and
-do not copy them into this repository's git history.
+**The rule: a fresh clone runs the whole suite with nothing skipped.** Real issuer downloads are
+gitignored, so any test that can only run beside them is a test that does not run for anyone else.
+Check with `git ls-files -z | xargs -0 tar cf - | tar xf - -C /tmp/clone` and run the gates there.
 
-**Committed tests run against synthetic look-alikes** in `fixtures/`, following FF D-31: the
-repository ships invented files that reproduce the same shapes — the same preamble depths, the same
-asset-class vocabularies, the same identifier oddities — without carrying claims about real products.
-They exercise the same code paths.
-
-The rule this has to satisfy: **a fresh clone runs the whole suite with nothing skipped.** The
-reference tree is gitignored, so any test that can only run beside it is a test that does not run
-for anyone else, and a suite that quietly shrinks by half on someone else's machine is worse than a
-smaller suite that is honest about its size. Check it with
-`git ls-files -z | xargs -0 tar cf - | tar xf - -C /tmp/clone` and run the gates there.
-
-The five fixtures and what each is for:
+Committed tests run against synthetic look-alikes in `fixtures/` (FF D-31) reproducing the same
+shapes — preamble depths, asset-class vocabularies, identifier oddities — without carrying claims
+about real products.
 
 | Fixture | Covers |
 |---|---|
-| `ishares_style_q1.csv` / `_q2.csv` | The same invented fund a quarter apart — one holding sold, one bought, two trimmed, two untouched. Drives the questions 5–7 round trip. The untouched pair is the point: their share still moves, because the fund shrank around them. |
-| `jpmorgan_style.csv` | The `EQUITY CALL OPTION` ordering trap, a REIT that is equity, a `CURRENCIES` row that is not, and two footer rows that are not holdings. |
-| `multi_fund_style.csv` | Two accounts in one file, and shape classification with no asset-class column: OCC contracts, a `TRS` swap, a CUSIP-keyed bill, `Cash&Other`, a short position, and a foreign listing that must survive. |
-| `fund_of_fund_style.csv` | SF-10's look-through case — one holding, at 100.36%, and it is another fund. |
-| `statestreet_style.csv` | Three preamble lines *and a blank one* before the headings, options written as bare OCC symbols in the ticker column, a short call at a negative weight, `-` standing in for a ticker on the cash and money-market lines, and two footer paragraphs. |
-| `firsttrust_style.csv` | A `Classification` column that is a GICS sector and must not be read as an asset class, fractional weights whose unit is detected rather than stated, and a `$USD` line that passes `isUsableTicker`. |
-| `vaneck_style.csv` | A blank row inside the preamble, `Stock` / `Cash Bal` / `Cash` as the asset-class vocabulary, weights carrying `%` and values carrying `$`, and `-USD CASH-` — which canonicalises to a usable ticker and is kept out by its asset class alone. |
-| `dimensional_style.csv` | SF-24's case: `ALPHA US`, the truncated `EPSLN U`, a bare `GAMMA`, and `DELTA/B U` — which proves the code is dropped *before* §5.1 rather than instead of it. Also why the shape heuristics stay off for this format. |
-| `invesco_style.csv` | A byte-order mark, every field quoted, `Real Estate Investment Trust` spelled out, `Currency` and `Uninvestible Cash` told apart, and a weight written `--`. |
-| `fidelity_style.csv` / `fidelity_lowercase_style.csv` | The same page copied by hand twice, capitalised and not. Cash lines carry no symbol at all, so they are excluded by name; a foreign listing given a numeric local code is disclosed rather than compared. |
-
-Note that `jpmorgan_style.csv` deliberately holds one invented off-index name. Without it every
-holding is an index member, the "what does this fund own that the index does not" section correctly
-renders empty, and the view test covering all four tables has nothing to find.
-
-The `.xlsx` reader's fixtures are built in memory by `packages/core/test/xlsx-fixture.ts` rather than
-committed as binaries, so the format under test is written out where it can be read and its awkward
-parts varied one at a time.
-
-**SF-O-02 is closed.** Two holdings files each from State Street, First Trust, Dimensional, Invesco,
-VanEck and Fidelity arrived on 19 August 2026, and all six are plain index or sector funds — the
-class SF-02 says this app is actually about. Vanguard publishes no downloadable holdings file and is
-out of scope until it does. Five of the six needed nothing but a JSON file; the two that did not are
-SF-24 and SF-25, and both are recorded with the evidence that forced them. The rule stands for what
-comes next: if adding a format requires a code change, stop and reconsider the mapping schema
-instead.
+| `clean_style.csv` | The baseline: one header row, obvious names, both a percentage and a market value so the two bases can be checked against each other. |
+| `stacked_tables_style.csv` | A feeder block above the real holdings, a blank row inside the preamble, and a label line between the two tables. |
+| `vertical_paste_style.csv` | A web table pasted one cell per line. |
+| `alias_odd_style.csv` | `Local Symbol` and `Weighting`, semicolon-separated, currency-formatted values, an accounting negative, and a `USD` line. |
+| `squash_dotted_style.csv` / `squash_joined_style.csv` | `OMEGA.B` against `OMEGAB` — the fallback match, and the remap that must be recorded. |
+| `squash_collision_style.csv` | One fund holding *both* spellings, which proves they are different securities and must not be merged. |
+| `consensus_c_style.csv` | The third fund of the hand-checked set, summing to 100 so the arithmetic is checkable on paper. |
+| `ishares_style_q1.csv` / `_q2.csv` | Two FLEX option contracts an asset-class column catches and a name classifier does not — the divergence in §11. |
+| `jpmorgan_style.csv` | The `EQUITY CALL OPTION` ordering trap, a REIT that is equity, a `CURRENCIES` row that is not, footer rows. |
+| `statestreet_style.csv` | Three preamble lines and a blank one, bare OCC symbols, a short call at a negative weight, `-` for a ticker. |
+| `firsttrust_style.csv` | `Identifier` as the ticker column, a `Classification` that is a GICS sector and must not be read as an asset class, fractional weights. |
+| `vaneck_style.csv` · `invesco_style.csv` · `fidelity_style.csv` · `dimensional_style.csv` · `multi_fund_style.csv` · `fund_of_fund_style.csv` | Carried from v1; the issuer-format tests still exercise them. |
 
 ---
 
 ## §10 · Definition of done
 
-- All seven questions answered end to end, in the browser, starting from a real issuer CSV.
-- The report downloads as JSON, re-uploads, and drives the longitudinal view.
-- Every phase gate in §6 green.
-- INV-3's row identity holds on all five development fixtures.
-- No network call after load; no secret in the repository, the bundle, or the workflow.
-- The lint passes over the whole copy deck.
-- Read the interface once as the person in §1. If a sentence needs finance vocabulary the reader has
-  not been given, it is not done.
+- All seven questions answered end to end, in the browser, starting from real issuer files.
+- The report saves as a bundle, re-opens, and drives the across-time view.
+- Every phase gate green.
+- INV-3's row identity holds on every fixture.
+- No network primitive in the bundle; no secret anywhere; only allowed origins named.
+- `lintDeckDeep` passes over the whole copy deck.
+- The port reproduces the oracle's frozen numbers, or disagrees for a reason that is written down
+  and asserted.
+- Read the interface once as the person in §1. If a sentence needs vocabulary the reader has not
+  been given, it is not done.
+
+---
+
+## §11 · Where this disagrees with the oracle
+
+`reference/v2_consensus_oracle.py` is the specification's own implementation, and the port matches
+it to 5e-9 on two of the three frozen fixture sets. The third disagrees deliberately.
+
+The oracle classifies a row from its ticker and its name alone. It has no notion of an asset-class
+column, so run against `ishares_style_q1.csv` it counts `IVV US FLEX` — a June 2026 put — as a
+holding. Second Floor reads the asset-class column the issuer publishes, recognises both option
+contracts, and sets them aside with a reason.
+
+This is not cosmetic. Two option contracts in the table inflate the base every real position is
+divided by, which moves another company's delta by about two basis points.
+
+Both answers are frozen in `vectors/consensus_oracle.json` and the divergence is **asserted** in
+`packages/core/test/oracle-vectors.test.ts`, because a divergence nobody checked is
+indistinguishable from a defect. If you change the classifier, that test is where you will find out.
