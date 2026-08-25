@@ -1,295 +1,405 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Report → Markdown.
+ * Rendering a report as Markdown, and the number formatting the page shares.
  *
- * Rounding happens here, at the render boundary, never in the core (INV-5). The
- * core returns full precision and the renderer decides.
- *
- * The same numbers reach the page renderer through the same functions, so the
- * downloaded Markdown and the on-screen report cannot disagree.
+ * **Rounding happens here and nowhere in the core** (INV-5). The core returns
+ * full precision every time; this is the render boundary, and it is the only
+ * place a figure is shortened. A number that arrives already rounded cannot be
+ * shown to a different precision, and the JSON and the page would then disagree
+ * about what was measured.
  */
 
-import {
-  sharedWeightInBenchmark,
-  sharedWeightInFund,
-  type AssumptionLine,
-  type Comparison,
-  type FundReport,
-  type LongitudinalComparison,
+import { largestDeviations, type ConsensusResult } from '@second-floor/core';
+import type {
+  AssumptionLine,
+  ConsensusReport,
+  ExclusionReason,
+  LongitudinalComparison,
+  Verdict,
 } from '@second-floor/core';
-
 import { plainDeck } from './plain.ts';
 import type { Deck, SectionKey, Voice } from './types.ts';
+
+/** Rows shown before a table is cut short and says so. */
+const MAX_ROWS = 25;
 
 export function deckFor(_voice: Voice = 'plain'): Deck {
   return plainDeck;
 }
 
-/**
- * A percentage, for display. Two places: the S&P tail is quantised at 0.01%.
- *
- * Negatives take a real minus sign (U+2212) rather than a hyphen, so a short
- * position in the excluded ledger is not typeset differently from a negative
- * difference two tables above it.
- */
+/** A percentage. The minus is a real minus sign, not a hyphen. */
 export function pct(x: number, dp = 2): string {
   return x < 0 ? `−${Math.abs(x).toFixed(dp)}%` : `${x.toFixed(dp)}%`;
 }
 
 /**
- * A difference, in percentage points, always signed.
+ * A difference in percentage points, always signed.
  *
- * The sign is not decoration. Colour carries direction in the UI, and colour
- * never carries meaning alone (SF-21), so the sign is what survives greyscale
- * printing and readers who do not distinguish red from green.
+ * Signed on purpose: the sign is the direction, and it has to survive being
+ * printed in grey, screenshotted, or read by someone who does not tell red from
+ * green. Colour never carries the meaning on its own.
  */
 export function points(x: number, dp = 2): string {
   return `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(dp)}`;
 }
 
-/** How many names, said in words rather than a bare integer. */
-function count(n: number, singular: string, plural = `${singular}s`): string {
-  return `${n} ${n === 1 ? singular : plural}`;
+/**
+ * A difference in basis points.
+ *
+ * A basis point is a hundredth of a percentage point. The unit is the method's
+ * own and it is useful — the differences between funds tracking the same thing
+ * are often too small to see in two decimal places of a percentage — but it is
+ * not a word this reader has been given, so the copy explains it before any
+ * table uses it and the page never prints it bare.
+ */
+export function bp(x: number, dp = 1): string {
+  return `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(dp)}`;
 }
 
-function table(headers: string[], rows: string[][]): string[] {
-  if (rows.length === 0) return [];
-  return [
-    `| ${headers.join(' | ')} |`,
-    `| ${headers.map((_, i) => (i === 0 ? '---' : '---:')).join(' | ')} |`,
-    ...rows.map((r) => `| ${r.join(' | ')} |`),
-    '',
-  ];
+/** One percentage point is a hundred basis points. */
+export function pointsToBp(x: number): number {
+  return x * 100;
 }
 
-function section(deck: Deck, key: SectionKey, body: string[], absent: boolean): string[] {
-  const s = deck[key];
-  const out = [`## ${s.title}`, ''];
-  if (absent) {
-    out.push(s.whenAbsent, '');
-    return out;
+/**
+ * How a fund's holding compares with the group, in words.
+ *
+ * Never `OVER` or `UNDER`, and never "overweight". The method's own labels are
+ * neutral to a specialist and sound like a diagnosis to this reader, and the
+ * app measures rather than judges. The words say the direction and name what
+ * the direction is measured against, which the specialist terms leave out.
+ */
+export function readableVerdict(verdict: Verdict): string {
+  switch (verdict) {
+    case 'above':
+      return 'more than the others';
+    case 'below':
+      return 'less than the others';
+    case 'in_line':
+      return 'about the same';
+    case 'absent':
+      return 'does not hold it';
   }
-  out.push(s.mechanism, '');
-  out.push(...body);
-  out.push(`*What would change this:* ${s.whatWouldChangeIt}`, '');
-  return out;
 }
 
-/** How many rows of a long list to print before summarising the rest. */
-const MAX_ROWS = 25;
-
-function truncated(total: number, shown: number): string[] {
-  if (total <= shown) return [];
-  return [`*${total - shown} more not shown here. The downloaded file has all of them.*`, ''];
+/** The same, as a short cell for a wide table. */
+export function shortVerdict(verdict: Verdict): string {
+  switch (verdict) {
+    case 'above':
+      return 'more';
+    case 'below':
+      return 'less';
+    case 'in_line':
+      return 'same';
+    case 'absent':
+      return '—';
+  }
 }
 
-/** Render the cross-sectional report — questions 1 to 4. */
+/** Why a row was set aside, in words rather than in a code. */
+export function readableReason(reason: ExclusionReason): string {
+  switch (reason) {
+    case 'option':
+      return 'an option contract';
+    case 'cash':
+    case 'cash_placeholder_ticker':
+      return 'cash';
+    case 'money_market':
+    case 'cash_fund':
+      return 'a money-market fund';
+    case 'cash_collateral':
+      return 'cash put up as collateral';
+    case 'cash_equivalent':
+      return 'something held in place of cash';
+    case 'future':
+      return 'a futures contract';
+    case 'currency':
+      return 'a holding of a currency';
+    case 'swap':
+    case 'derivative':
+      return 'a contract based on something else';
+    case 'bond':
+      return 'a bond or a bill';
+    case 'net_other_assets':
+      return 'the fund’s other assets, netted off';
+    case 'accrual':
+      return 'money owed to or by the fund';
+    case 'margin':
+      return 'margin';
+    case 'contra_line':
+      return 'a book-keeping line';
+    case 'non_symbol_identifier':
+      return 'an identifier that is not a stock symbol';
+    case 'no_ticker':
+    case 'unusable_ticker':
+      return 'a row with no usable symbol';
+    case 'no_weight':
+      return 'a row with no readable weight';
+    case 'other_non_equity':
+      return 'something other than shares';
+    case 'not_a_holding':
+      return 'not a holding at all';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Markdown
+// ---------------------------------------------------------------------------
+
+function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
+  if (rows.length === 0) return '';
+  const head = `| ${headers.join(' | ')} |`;
+  const rule = `| ${headers.map(() => '---').join(' | ')} |`;
+  const body = rows.map((r) => `| ${r.join(' | ')} |`).join('\n');
+  return [head, rule, body].join('\n');
+}
+
+function truncated(shown: number, total: number): string {
+  return total > shown ? `\n\n*Showing ${shown} of ${total}.*` : '';
+}
+
+function section(deck: Deck, key: SectionKey, body: string, absent = false): string {
+  const s = deck[key];
+  const parts = [`## ${s.title}`, '', s.mechanism, ''];
+  if (absent || body === '') {
+    parts.push(`*${s.whenAbsent}*`, '');
+  } else {
+    parts.push(body, '');
+  }
+  parts.push(`**What would change this:** ${s.whatWouldChangeIt}`, '');
+  return parts.join('\n');
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** The whole report as Markdown, for the copy-as-text button. */
 export function renderReport(
-  report: FundReport,
+  report: ConsensusReport,
+  result: ConsensusResult,
   assumptions: readonly AssumptionLine[],
   voice: Voice = 'plain',
 ): string {
   const deck = deckFor(voice);
-  const c: Comparison = report.comparison;
-  const t = c.totals;
-  const out: string[] = [];
+  const t = report.totals;
+  const out: string[] = ['# What is in these funds', ''];
 
-  const title = report.fund.label ?? 'This fund';
-  out.push(`# ${title} against the ${report.benchmark.name}`, '');
+  if (report.blockers.length > 0) {
+    out.push('## Before anything else', '');
+    for (const b of report.blockers) out.push(`**${b.message}** ${b.remedy}`, '');
+  }
+
   out.push(
-    `Holdings as of **${report.fund.as_of}**. ${report.benchmark.name} list as of ` +
-      `**${report.benchmark.as_of}**.`,
-    '',
+    section(
+      deck,
+      'overview',
+      [
+        `${count(t.fund_count, 'fund', 'funds')}: ${report.funds.map((f) => f.label).join(', ')}.`,
+        '',
+        `Between them they hold ${count(t.union_tickers, 'company', 'companies')}. ` +
+          `${t.held_by_all} of those are held by all ${t.fund_count}.`,
+      ].join('\n'),
+    ),
   );
-  if (report.fund.label !== undefined) {
+
+  out.push(
+    section(
+      deck,
+      'membership',
+      table(
+        ['Company', 'Held by', 'Not held by', 'Average share where held'],
+        report.membership
+          .slice(0, MAX_ROWS)
+          .map((m) => [
+            `${m.ticker}${m.name ? ` — ${m.name}` : ''}`,
+            m.held_by.join(', '),
+            m.missing_from.join(', '),
+            pct(m.mean_weight_among_holders),
+          ]),
+      ) + truncated(Math.min(MAX_ROWS, report.membership.length), report.membership.length),
+      report.membership.length === 0,
+    ),
+  );
+
+  const deviations = largestDeviations(result, MAX_ROWS);
+  out.push(
+    section(
+      deck,
+      'deviations',
+      table(
+        ['Company', 'Fund', 'This fund', 'The others', 'Difference', 'In basis points', ''],
+        deviations.map((d) => [
+          `${d.ticker}${d.name ? ` — ${d.name}` : ''}`,
+          d.fund_id,
+          pct(d.weight),
+          pct(d.mean_weight),
+          points(d.weight - d.mean_weight),
+          bp(d.peer_delta_bp),
+          readableVerdict(d.verdict),
+        ]),
+      ),
+      deviations.length === 0,
+    ),
+  );
+
+  out.push(
+    section(
+      deck,
+      'fund_summary',
+      table(
+        ['Fund', 'Companies', 'More than the others', 'Less', 'About the same', 'Does not hold'],
+        report.funds.map((f) => {
+          let above = 0;
+          let below = 0;
+          let inLine = 0;
+          let absent = 0;
+          for (const c of report.consensus) {
+            const row = c.rows.find((r) => r.fund_id === f.id);
+            if (!row) continue;
+            if (row.verdict === 'above') above++;
+            else if (row.verdict === 'below') below++;
+            else if (row.verdict === 'in_line') inLine++;
+            else absent++;
+          }
+          return [f.label, String(f.positions), String(above), String(below), String(inLine), String(absent)];
+        }),
+      ),
+    ),
+  );
+
+  if (report.focus_tickers.length > 0) {
+    const focused = report.consensus.filter((c) => report.focus_tickers.includes(c.ticker));
     out.push(
-      `You named this report *${report.fund.label}*. That name came from you and was not used in ` +
-        'any of the arithmetic below.',
-      '',
+      section(
+        deck,
+        'focus',
+        table(
+          ['Company', ...report.funds.map((f) => f.id), 'Average'],
+          focused.map((c) => [
+            c.ticker,
+            ...report.funds.map((f) => {
+              const row = c.rows.find((r) => r.fund_id === f.id);
+              return row && row.weight !== null ? pct(row.weight) : '—';
+            }),
+            pct(c.mean_weight),
+          ]),
+        ),
+        focused.length === 0,
+      ),
     );
   }
 
-  out.push(...section(deck, 'overview', [
-    `This fund holds ${count(t.fund_names, 'company', 'companies')}. The ` +
-      `${report.benchmark.name} lists ${count(t.benchmark_names, 'company', 'companies')}. ` +
-      `${count(t.shared_names, 'company', 'companies')} appear on both.`,
-    '',
-  ], false));
+  out.push(
+    section(
+      deck,
+      'excluded',
+      table(
+        ['Row', 'Why it was set aside', 'What the file said'],
+        report.excluded
+          .slice(0, MAX_ROWS)
+          .map((e) => [
+            `${e.identifier}${e.name ? ` — ${e.name}` : ''}`,
+            readableReason(e.reason),
+            e.weight_raw === null ? 'nothing readable' : pct(e.weight_raw),
+          ]),
+      ) + truncated(Math.min(MAX_ROWS, report.excluded.length), report.excluded.length),
+      report.excluded.length === 0,
+    ),
+  );
 
-  if (report.blockers.length > 0) {
-    out.push('## Before the figures', '');
-    for (const b of report.blockers) out.push(`- ${b.message} ${b.remedy}`);
-    out.push('');
+  out.push(
+    section(
+      deck,
+      'diagnostics',
+      table(
+        ['Fund', 'Read from', 'Weights from', 'Published to', 'File dated', 'Date found'],
+        report.funds.map((f) => [
+          f.label,
+          f.mapping_name,
+          f.basis === 'market_value'
+            ? 'what each holding is worth'
+            : `the published percentages (${f.basis_column})`,
+          f.disclosed_decimals === null
+            ? 'not stated'
+            : `${count(f.disclosed_decimals, 'decimal place', 'decimal places')}`,
+          f.as_of ?? 'not stated',
+          f.as_of_source,
+        ]),
+      ),
+    ),
+  );
+
+  if (report.warnings.length > 0) {
+    out.push('## Worth knowing', '');
+    for (const w of report.warnings) out.push(`- ${w.message}`, '');
   }
 
-  // Q1
-  out.push(...section(deck, 'fund_only',
-    [
-      ...table(
-        ['Company', 'Ticker', 'Share of the fund'],
-        c.fund_only.slice(0, MAX_ROWS).map((h) => [h.name ?? '—', h.ticker, pct(h.weight_normalised)]),
-      ),
-      ...truncated(c.fund_only.length, MAX_ROWS),
-    ],
-    c.fund_only.length === 0,
-  ));
-
-  // Q2
-  out.push(...section(deck, 'benchmark_only',
-    [
-      ...table(
-        ['Company', 'Ticker', 'Share of the index'],
-        c.benchmark_only.slice(0, MAX_ROWS).map((h) => [h.name ?? '—', h.ticker, pct(h.weight_normalised)]),
-      ),
-      ...truncated(c.benchmark_only.length, MAX_ROWS),
-    ],
-    c.benchmark_only.length === 0,
-  ));
-
-  // Q3. The copy says the overlap's share of the fund matters more than its
-  // name count, so the figure has to be here or that sentence is an evasion.
-  out.push(...section(deck, 'shared',
-    [
-      `${count(t.shared_names, 'company', 'companies')} on both lists. Together they are ` +
-        `${pct(sharedWeightInFund(c))} of this fund, and ${pct(sharedWeightInBenchmark(c))} of ` +
-        `the ${report.benchmark.name}.`,
-      '',
-    ],
-    t.shared_names === 0,
-  ));
-
-  // Q4
-  out.push(...section(deck, 'weight_differences',
-    [
-      ...table(
-        ['Company', 'Ticker', 'In the fund', 'In the index', 'Difference'],
-        c.shared
-          .slice(0, MAX_ROWS)
-          .map((h) => [h.name ?? '—', h.ticker, pct(h.weight_fund), pct(h.weight_benchmark), points(h.difference)]),
-      ),
-      ...truncated(c.shared.length, MAX_ROWS),
-      'The Difference column is in percentage points — the plain gap between the two percentages ' +
-        'beside it.',
-      '',
-    ],
-    c.shared.length === 0,
-  ));
-
-  // The excluded ledger.
-  out.push(...section(deck, 'excluded',
-    [
-      ...table(
-        ['What it is', 'Kind', 'Share of the fund'],
-        [...report.excluded]
-          .sort((a, b) => Math.abs(b.weight_raw ?? 0) - Math.abs(a.weight_raw ?? 0))
-          .slice(0, MAX_ROWS)
-          .map((e) => [e.name ?? e.identifier, readableReason(e.reason), e.weight_raw === null ? '—' : pct(e.weight_raw)]),
-      ),
-      ...truncated(report.excluded.length, MAX_ROWS),
-    ],
-    report.excluded.length === 0,
-  ));
-
-  out.push('## What you have to know to read this', '');
-  for (const a of assumptions) out.push(`- ${a.text}`);
-  out.push('');
-
-  out.push('---', '');
-  out.push(
-    'This page compares two lists. It does not give advice, rank funds, or say what to hold. ' +
-      'Every figure above is arithmetic on the two files named at the top.',
-    '',
-  );
+  if (assumptions.length > 0) {
+    out.push('## What these figures rest on', '');
+    for (const a of assumptions) out.push(`- ${a.text}`);
+    out.push('');
+  }
 
   return out.join('\n');
 }
 
-/** Render the across-time report — questions 5 to 7. */
+/** The three across-time answers as Markdown. */
 export function renderLongitudinal(
   comparison: LongitudinalComparison,
   voice: Voice = 'plain',
 ): string {
   const deck = deckFor(voice);
-  const out: string[] = [];
+  const out: string[] = ['# What has changed', ''];
 
-  out.push(`# What has changed in this fund`, '');
-  out.push(
-    `Comparing your saved report from **${comparison.previous_as_of}** against the one from ` +
-      `**${comparison.current_as_of}**. Both were measured against the ` +
-      `${comparison.benchmark_name}.`,
-    '',
-  );
-
-  out.push(...section(deck, 'removed',
-    [
-      ...table(
-        ['Company', 'Ticker', 'Share it was'],
-        comparison.removed.slice(0, MAX_ROWS).map((h) => [h.name ?? '—', h.ticker, pct(h.weight)]),
-      ),
-      ...truncated(comparison.removed.length, MAX_ROWS),
-    ],
-    comparison.removed.length === 0,
-  ));
-
-  out.push(...section(deck, 'added',
-    [
-      ...table(
-        ['Company', 'Ticker', 'Share it is now'],
-        comparison.added.slice(0, MAX_ROWS).map((h) => [h.name ?? '—', h.ticker, pct(h.weight)]),
-      ),
-      ...truncated(comparison.added.length, MAX_ROWS),
-    ],
-    comparison.added.length === 0,
-  ));
-
-  out.push(...section(deck, 'moved',
-    [
-      ...table(
-        ['Company', 'Ticker', 'Was', 'Now', 'Change'],
-        comparison.moved
-          .slice(0, MAX_ROWS)
-          .map((h) => [h.name ?? '—', h.ticker, pct(h.weight_previous), pct(h.weight_current), points(h.change)]),
-      ),
-      ...truncated(comparison.moved.length, MAX_ROWS),
-      comparison.unchanged_names > 0
-        ? `${count(comparison.unchanged_names, 'company', 'companies')} held at exactly the same ` +
-          'share as before, and are not listed.'
-        : '',
+  for (const f of comparison.funds) {
+    out.push(`## ${f.label}`, '');
+    out.push(
+      f.previous_as_of && f.current_as_of
+        ? `Comparing a file from ${f.previous_as_of} against one from ${f.current_as_of}.`
+        : 'One of these two files does not say what day it is from, so the gap between them is unknown.',
       '',
-    ],
-    comparison.moved.length === 0,
-  ));
+    );
+
+    out.push(
+      section(
+        deck,
+        'removed',
+        table(
+          ['Company', 'Share it had'],
+          f.removed.slice(0, MAX_ROWS).map((r) => [r.ticker, pct(r.weight)]),
+        ) + truncated(Math.min(MAX_ROWS, f.removed.length), f.removed.length),
+        f.removed.length === 0,
+      ),
+    );
+
+    out.push(
+      section(
+        deck,
+        'added',
+        table(
+          ['Company', 'Share it has now'],
+          f.added.slice(0, MAX_ROWS).map((a) => [a.ticker, pct(a.weight)]),
+        ) + truncated(Math.min(MAX_ROWS, f.added.length), f.added.length),
+        f.added.length === 0,
+      ),
+    );
+
+    const movedBody =
+      table(
+        ['Company', 'Was', 'Now', 'Change'],
+        f.moved
+          .slice(0, MAX_ROWS)
+          .map((m) => [m.ticker, pct(m.weight_previous), pct(m.weight_current), points(m.change)]),
+      ) +
+      truncated(Math.min(MAX_ROWS, f.moved.length), f.moved.length) +
+      (f.unchanged > 0
+        ? `\n\n${count(f.unchanged, 'company is', 'companies are')} held at exactly the same share as before.`
+        : '');
+
+    out.push(section(deck, 'moved', movedBody, f.moved.length === 0 && f.unchanged === 0));
+  }
 
   return out.join('\n');
-}
-
-/** An exclusion reason, in words rather than a code. */
-export function readableReason(reason: string): string {
-  switch (reason) {
-    case 'option':
-      return 'An options contract';
-    case 'cash':
-      return 'Cash';
-    case 'money_market':
-      return 'A money-market fund';
-    case 'future':
-      return 'A futures contract';
-    case 'currency':
-      // Not necessarily foreign: a fund's plain dollar balance is filed under
-      // this heading by at least one issuer.
-      return 'A currency holding';
-    case 'swap':
-      return 'A swap contract';
-    case 'bond':
-      return 'A bond or a government note';
-    case 'no_ticker':
-      return 'No ticker symbol given';
-    case 'no_weight':
-      return 'No percentage given';
-    case 'not_a_holding':
-      return 'Not a holding';
-    default:
-      return 'Something other than a share';
-  }
 }
