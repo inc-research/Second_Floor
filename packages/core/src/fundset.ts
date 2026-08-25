@@ -194,9 +194,16 @@ export function loadFund(text: string, options: LoadFundOptions): LoadedFund {
 
   // Recognition is a refinement, never a requirement. An unrecognised file is
   // the ordinary case in v2 and reads perfectly well on detection alone.
+  //
+  // Run against the **original** text rather than the extracted block. A
+  // shipped mapping states the header row it expects, and that number refers to
+  // the file as the issuer wrote it — preamble included. Handing it a block
+  // whose header is row 0 points every one of those mappings at the wrong line,
+  // and recognition then silently never fires for any file with a title above
+  // its table, which is most of them.
   const recognitions = options.mapping
     ? []
-    : recogniseFormat(csv, SHIPPED_MAPPINGS, options.source_filename);
+    : recogniseFormat(text, SHIPPED_MAPPINGS, options.source_filename);
   const recognition = recognitions[0] ?? null;
 
   const detected: HoldingsMapping = {
