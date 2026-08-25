@@ -1,59 +1,42 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * The three documents (AGENTS.md §4), as TypeScript.
+ * The two documents, as TypeScript.
  *
  * The JSON Schemas in `schemas/` are the published contract; these types mirror
- * them. A test regenerates and compares, so drift is caught rather than
- * remembered (FF D-36's pattern).
+ * them, and a test regenerates and compares so drift is caught rather than
+ * remembered.
+ *
+ * v1 had three documents. `benchmark` is gone with the bundled index snapshots,
+ * and `fund_report` is replaced by `consensus_report`, which describes a set of
+ * funds rather than one fund against an index.
  */
 
-/** Bumped on any breaking change. Compatibility is checked on the MINOR below 1.0 (SF-14). */
-export const SCHEMA_VERSION = '0.1.0';
+/**
+ * Bumped on any breaking change. Below 1.0 compatibility is checked on the
+ * MINOR, because every 0.x document shares major 0 and a major-only check would
+ * be vacuous.
+ *
+ * 0.1.0 was v1's fund report. The bump to 0.2.0 is what makes a saved v1 report
+ * refuse to load into v2 with a remedy, rather than being read as a consensus
+ * report and producing nonsense.
+ */
+export const SCHEMA_VERSION = '0.2.0';
 
 /**
  * Option right. Second Floor never prices an option — this exists because the
  * vendored `adapters/optionNames.ts` imports it, and that file is verbatim
- * (SF-17). Options are recognised here only so they can be excluded (§5.3).
+ * (SF-17). Options are recognised only so they can be excluded.
  */
 export type Right = 'call' | 'put';
 
 // ---------------------------------------------------------------------------
-// benchmark
-// ---------------------------------------------------------------------------
-
-export interface BenchmarkConstituent {
-  /** Canonical form, per §5.1. */
-  ticker: string;
-  /** Display only. Never a join key (§5.1). */
-  name?: string;
-  /** As published, in percent. */
-  weight: number;
-  rank?: number;
-}
-
-export interface Benchmark {
-  schema_version: string;
-  id: string;
-  name: string;
-  /**
-   * The date the snapshot was transcribed, asserted by the maintainer in the
-   * manifest (SF-23). Not an index effective date — the source publishes
-   * neither, and `source_note` must not imply otherwise.
-   */
-  as_of: string;
-  /** Required. What this snapshot is and is not (SF-05, SF-07). */
-  source_note: string;
-  constituents: BenchmarkConstituent[];
-}
-
-// ---------------------------------------------------------------------------
-// holdings_mapping
+// holdings_mapping — kept, and now also synthesized
 // ---------------------------------------------------------------------------
 
 export type WeightUnit = 'percent' | 'fraction';
 
-/** How a file announces which format it is, so a mapping can be offered for it (FF D-41). */
+/** How a file announces which format it is, so a mapping can be offered for it. */
 export interface FormatSignature {
   /** Regular-expression source matched against the file name. Never sufficient alone. */
   filename?: string;
@@ -64,12 +47,18 @@ export interface FormatSignature {
 }
 
 /**
- * A saved column mapping. Much smaller than First Floor's `ColumnMapping`: no
- * option fields, no expiry conventions, no multiplier. Second Floor reads a
- * ticker and a weight (SF-11).
+ * A column mapping.
  *
- * This is *data* (SF-07). Supporting another issuer is a JSON file in
- * `examples/`, never a branch.
+ * In v1 every mapping was hand-written, one per issuer. In v2 the primary path
+ * synthesizes one from the file's own headings (`detect.ts`), and the
+ * hand-written ones are kept as a refinement layer: they carry what detection
+ * cannot infer — an asset-class vocabulary, the exchange codes one issuer
+ * appends to every domestic ticker, the shape heuristics for a file with no
+ * type column at all — and they are merged over the detected mapping when the
+ * recogniser identifies the issuer.
+ *
+ * This is still *data* (SF-07). Supporting another issuer better is a JSON
+ * file, never a branch.
  */
 export interface HoldingsMapping {
   schema_version: string;
@@ -83,55 +72,38 @@ export interface HoldingsMapping {
     ticker: string;
     name?: string;
     weight: string;
-    /** Used to tell shares from options from cash, where the file says (§5.3). */
+    /** Used to tell shares from options from cash, where the file says. */
     asset_class?: string;
     market_value?: string;
   };
-  /** Omit to detect from the values (§5.4). */
+  /** Omit to detect from the values. */
   weight_unit?: WeightUnit;
   /**
    * Values of the asset-class column meaning each row kind. Checked in the
    * order option → cash → equity, because `EQUITY CALL OPTION` contains
-   * `EQUITY` (§5.3).
+   * `EQUITY`.
    */
   option_markers?: string[];
   cash_markers?: string[];
   equity_markers?: string[];
   /**
    * Recognise non-equity rows from the identifier's shape, for files with no
-   * asset-class column at all. A named strategy the mapping switches on, never
-   * a per-issuer branch (FF D-17).
+   * asset-class column at all.
    */
   shape_heuristics?: boolean;
   /**
-   * Exchange codes to drop from the end of a ticker before §5.1 canonicalises
-   * it, given without the separating space: `["US", "U"]`.
+   * Exchange codes to drop from the end of a ticker before it is normalised,
+   * given without the separating space: `["US", "U"]`.
    *
-   * §5.1 says exchange suffixes pass through untouched, and for `100 HK` and
-   * `285A JP` that is right — they are foreign listings, and never matching a US
-   * benchmark is the correct answer. This is the case §5.1 did not have in front
-   * of it: a file that appends a code to *every* domestic ticker, which says
-   * something about the file's convention rather than about the securities.
-   * Dimensional writes 1,927 of DXUV's 2,037 rows as `DG US`; read literally, a
-   * US value fund overlaps the S&P 500 on five names and 3.12% of its weight.
-   *
-   * Opt-in per mapping, counted, and disclosed on the result — never a default.
+   * Opt-in per mapping, counted, and disclosed on the result — never a default,
+   * and never a tool for reaching a match.
    */
   ticker_exchange_suffixes?: string[];
 }
 
 // ---------------------------------------------------------------------------
-// fund_report — the primary artifact (SF-13)
+// The exclusion ledger
 // ---------------------------------------------------------------------------
-
-export interface ReportHolding {
-  ticker: string;
-  name?: string;
-  /** As the file stated it, in percent. Not clamped, not absolutised (§5.4). */
-  weight_raw: number;
-  /** Scaled so the compared rows sum to 1 (§5.4). */
-  weight_normalised: number;
-}
 
 export type ExclusionReason =
   | 'option'
@@ -144,16 +116,23 @@ export type ExclusionReason =
   | 'no_ticker'
   | 'no_weight'
   | 'other_non_equity'
-  /**
-   * Not a holding at all — a footer, a disclaimer, a blank spacer. Issuer
-   * exports end with them: the JPMorgan file closes with "Holdings are subject
-   * to change." and a paragraph of brand boilerplate. Distinguished from an
-   * excluded holding because it is not a position the fund took, and counting
-   * it as one would overstate what the fund holds outside the comparison.
-   */
-  | 'not_a_holding';
+  /** A footer, a disclaimer, a blank spacer — not a position the fund took. */
+  | 'not_a_holding'
+  // The reasons the v2 classifier adds. Each names the evidence that found it,
+  // so a reader can disagree with a specific test rather than with the filter.
+  | 'cash_placeholder_ticker'
+  | 'non_symbol_identifier'
+  | 'cash_collateral'
+  | 'net_other_assets'
+  | 'cash_fund'
+  | 'cash_equivalent'
+  | 'derivative'
+  | 'accrual'
+  | 'margin'
+  | 'contra_line'
+  | 'unusable_ticker';
 
-/** INV-3: every row is compared, or counted and disclosed with a reason. */
+/** Every row is compared, or counted and disclosed with a reason (INV-3). */
 export interface ExcludedRow {
   identifier: string;
   name?: string;
@@ -162,67 +141,155 @@ export interface ExcludedRow {
   weight_raw: number | null;
 }
 
-export interface SharedHolding {
+// ---------------------------------------------------------------------------
+// consensus_report — the primary artifact
+// ---------------------------------------------------------------------------
+
+export type WeightBasis = 'auto' | 'market_value' | 'disclosed';
+
+/** Which basis a fund was actually read on. `auto` never appears here. */
+export type ResolvedBasis = 'market_value' | 'disclosed';
+
+/**
+ * How a fund's weight compares with the group.
+ *
+ * Deliberately not the specialist words. "Overweight" is the standard term and
+ * to a specialist it is neutral; to the reader this app is built for it sounds
+ * like a diagnosis, and the app's whole claim is that it measures rather than
+ * judges (SF-04). `absent` is kept separate from the three because not holding
+ * a name is a membership fact, not a weight of zero.
+ */
+export type Verdict = 'above' | 'below' | 'in_line' | 'absent';
+
+/**
+ * Something worth telling the reader that does not stop the report.
+ *
+ * The distinction from a blocker is load-bearing. A blocker means a figure
+ * cannot be computed and names what would fix it. A warning means the figure is
+ * computed and something about it needs saying — the funds are measured on
+ * different rulers, the snapshots are from different days, a second table in
+ * the file was not used. The specification is explicit that mixing weight bases
+ * is a warning and not an error, and the same reasoning covers the rest.
+ */
+export interface Warning {
+  code: string;
+  message: string;
+  subjects?: string[];
+}
+
+/** One fund as it was read, for the per-fund summary and the diagnostics panel. */
+export interface FundSummary {
+  /** The fund's own ticker, used as the key everywhere. */
+  id: string;
+  label: string;
+  source_filename?: string;
+  /** Null when the file gave no date up and none was supplied. */
+  as_of: string | null;
+  as_of_source: 'stated' | 'labelled' | 'preamble' | 'filename' | 'unknown';
+  basis: ResolvedBasis;
+  /** The column the weights actually came from. */
+  basis_column: string;
+  /** Decimal places the issuer published, when weights were disclosed. */
+  disclosed_decimals: number | null;
+  /** The finest difference this fund could express, in basis points. */
+  resolution_floor_bp: number;
+  positions: number;
+  /** Before renormalisation — the honest signal that scaling did something. */
+  raw_weight_sum: number;
+  rows_read: number;
+  rows_excluded: number;
+  excluded_weight: number;
+  duplicates_folded: number;
+  tickers_shortened: number;
+  /** The mapping used, whether synthesized or a recognised issuer's. */
+  mapping_name: string;
+  header_row: number;
+  blocks_found: number;
+}
+
+/** One fund's position in one ticker, measured against the group. */
+export interface ConsensusRow {
+  fund_id: string;
+  /** Null when the fund does not hold the ticker. */
+  weight: number | null;
+  /** `weight − mean`, in basis points. Null when absent. */
+  delta_bp: number | null;
+  /** `weight − mean of the other holders`, in basis points. Null when absent. */
+  peer_delta_bp: number | null;
+  /** The delta as a share of the mean, in per cent. Null when absent or mean is zero. */
+  delta_pct_of_mean: number | null;
+  verdict: Verdict;
+}
+
+export interface TickerConsensus {
   ticker: string;
   name?: string;
-  weight_fund: number;
-  weight_benchmark: number;
-  /** `weight_fund − weight_benchmark`, in percentage points (§5.5). */
-  difference: number;
+  /** Mean weight across the funds that hold it — never across all funds. */
+  mean_weight: number;
+  median_weight: number;
+  /** Fund ids holding it. */
+  held_by: string[];
+  /** Fund ids that do not. Empty on a ticker every fund holds. */
+  missing_from: string[];
+  rows: ConsensusRow[];
 }
 
-export interface ExclusiveHolding {
+/** A ticker at least one fund in the set does not hold. Leads the report. */
+export interface MembershipException {
   ticker: string;
   name?: string;
-  weight_normalised: number;
+  held_by: string[];
+  missing_from: string[];
+  /** Mean among the funds that do hold it, which is what makes it worth ranking. */
+  mean_weight_among_holders: number;
 }
 
-export interface ComparisonTotals {
-  fund_rows_read: number;
-  fund_rows_compared: number;
-  fund_rows_excluded: number;
-  fund_rows_unreadable: number;
-  /** The honest signal that normalisation did something (SF-12). */
-  fund_weight_sum_raw: number;
-  benchmark_weight_sum_raw: number;
-  fund_names: number;
-  benchmark_names: number;
-  shared_names: number;
+/** A ticker rewritten to match another fund's spelling of the same security. */
+export interface TickerRemap {
+  fund_id: string;
+  from: string;
+  to: string;
 }
 
-export interface Comparison {
-  /** Q1: in the fund, not in the benchmark. */
-  fund_only: ExclusiveHolding[];
-  /** Q2: in the benchmark, not in the fund. */
-  benchmark_only: ExclusiveHolding[];
-  /** Q3 and Q4: in both, with the weight difference. */
-  shared: SharedHolding[];
-  totals: ComparisonTotals;
+/** One pair of funds, checked for whether their files are from the same day. */
+export interface DateAlignmentPair {
+  fund_a: string;
+  fund_b: string;
+  names_compared: number;
+  median_price_gap_pct: number;
+  dispersion_pct: number;
+  pct_within_tolerance: number;
+  same_date: boolean;
 }
 
-export interface FundReport {
+export interface ConsensusTotals {
+  fund_count: number;
+  union_tickers: number;
+  held_by_all: number;
+  membership_exceptions: number;
+  /** Half-width of the in-line band, in basis points. */
+  tolerance_bp: number;
+  tolerance_source: 'explicit' | 'computed';
+  /** The coarsest resolution among the funds, which is where a computed band came from. */
+  resolution_floor_bp: number;
+  as_of_min: string | null;
+  as_of_max: string | null;
+}
+
+export interface ConsensusReport {
   schema_version: string;
   generated_at: string;
-  fund: {
-    /** User-supplied, optional, never an input to a computation (FF D-02). */
-    label?: string;
-    as_of: string;
-    source_filename?: string;
-    mapping_name?: string;
-  };
-  benchmark: {
-    id: string;
-    name: string;
-    as_of: string;
-    source_note: string;
-  };
-  /**
-   * Every compared holding, with weights. Required, and the field most easily
-   * left out: questions 5–7 read the *previous* report's per-ticker weights, so
-   * a report carrying only the comparison cannot answer them (SF-13).
-   */
-  holdings: ReportHolding[];
-  comparison: Comparison;
+  funds: FundSummary[];
+  totals: ConsensusTotals;
+  /** Every ticker any fund holds, with each fund measured against the group. */
+  consensus: TickerConsensus[];
+  /** The headline: tickers not held by every fund. */
+  membership: MembershipException[];
+  /** The user's watchlist, when one was given. Canonicalised to matched tickers. */
+  focus_tickers: string[];
   excluded: ExcludedRow[];
+  remaps: TickerRemap[];
+  date_alignment: DateAlignmentPair[];
+  warnings: Warning[];
   blockers: import('../diagnostics.ts').Blocker[];
 }

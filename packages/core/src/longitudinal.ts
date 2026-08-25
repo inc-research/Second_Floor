@@ -1,27 +1,30 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Questions 5, 6 and 7 (AGENTS.md §5.6, SF-01).
+ * The same funds, a quarter apart.
  *
- *   5. What has been dropped since the previous report?
- *   6. What has been added?
+ * Three questions, answered from two report documents and nothing else:
+ *
+ *   5. What has each fund dropped since the saved report?
+ *   6. What has each fund added?
  *   7. For what is in both, how has the weight moved?
  *
- * Input is a report document the user downloaded earlier plus the one just
- * computed. That is the whole mechanism: no storage, no account, no history, no
- * server (SF-13). It is also why `holdings[]` is required on the report document
- * — this reads the *previous* report's per-ticker weights, and a report carrying
- * only its comparison cannot answer any of these.
+ * v1 asked these of one fund against one benchmark. v2 asks them of a set, so
+ * they are answered per fund and the set has to match — comparing a run of
+ * three funds against a saved run of a different three would measure each fund
+ * against a different group and call the difference drift.
+ *
+ * No storage, no account, no history. The saved file is the memory.
  */
 
-import { fsum } from './sum.ts';
+import { schemaCompatible } from './schema/validate.ts';
 import { BLOCKERS, type Blocker } from './diagnostics.ts';
-import { SCHEMA_VERSION, type FundReport } from './schema/types.ts';
+import { fsum } from './sum.ts';
+import { SCHEMA_VERSION, type ConsensusReport } from './schema/types.ts';
 
 export interface WeightAt {
   ticker: string;
   name?: string;
-  /** Normalised percentage, on the scale the report used. */
   weight: number;
 }
 
@@ -30,23 +33,20 @@ export interface WeightMove {
   name?: string;
   weight_previous: number;
   weight_current: number;
-  /** `current − previous`, in percentage points. */
+  /** `weight_current − weight_previous`, in percentage points. */
   change: number;
 }
 
-export interface LongitudinalComparison {
-  /** Both dates, carried together. A comparison across an unknown interval is not interpretable. */
-  previous_as_of: string;
-  current_as_of: string;
-  benchmark_name: string;
-  /** Q5: in the previous report, gone from this one — at the weight it had. */
+export interface FundChanges {
+  fund_id: string;
+  label: string;
+  previous_as_of: string | null;
+  current_as_of: string | null;
   removed: WeightAt[];
-  /** Q6: in this report, absent from the previous — at the weight it now has. */
   added: WeightAt[];
-  /** Q7: in both, with the move. Sorted by absolute change. */
   moved: WeightMove[];
-  /** Names in both reports whose weight did not move at all. Counted, not listed. */
-  unchanged_names: number;
+  /** Held at exactly the same share. Counted, not listed. */
+  unchanged: number;
   totals: {
     previous_names: number;
     current_names: number;
@@ -55,123 +55,131 @@ export interface LongitudinalComparison {
   };
 }
 
+export interface LongitudinalComparison {
+  previous_generated_at: string;
+  current_generated_at: string;
+  funds: FundChanges[];
+}
+
 export interface LongitudinalResult {
   comparison: LongitudinalComparison | null;
   blockers: Blocker[];
 }
 
-/** Compatibility is checked on the MINOR below 1.0 (SF-14, FF D-34). */
-export function schemaCompatible(found: string, expected: string = SCHEMA_VERSION): boolean {
-  const [fMajor, fMinor] = found.split('.');
-  const [eMajor, eMinor] = expected.split('.');
-  if (fMajor !== eMajor) return false;
-  // Below 1.0 every document shares major 0, so a major-only check would accept
-  // every future breaking change and the invariant would be vacuous.
-  if (eMajor === '0') return fMinor === eMinor;
-  // At and above 1.0 the ordinary rule resumes: an older minor is accepted
-  // because minors may only add optional fields.
-  return Number(fMinor) <= Number(eMinor);
+/** Per-fund weights out of a report, keyed on ticker. */
+function weightsOf(report: ConsensusReport, fundId: string): Map<string, { w: number; name?: string }> {
+  const out = new Map<string, { w: number; name?: string }>();
+  for (const t of report.consensus) {
+    const row = t.rows.find((r) => r.fund_id === fundId);
+    if (!row || row.weight === null) continue;
+    out.set(t.ticker, { w: row.weight, ...(t.name !== undefined ? { name: t.name } : {}) });
+  }
+  return out;
 }
 
 /**
- * Compare a saved report against the current one.
+ * Difference a saved report against a fresh one.
  *
- * Refuses — with a remedy, never an error — to compare across schema versions
- * or across benchmarks. Both are far more likely a mis-picked file than an
- * intention, and quietly proceeding would produce a plausible-looking answer to
- * a question the user did not ask (INV-2).
+ * Refuses, with a remedy rather than an error, when the two cannot be lined up.
+ * Both refusals are far more likely to be a mis-picked file than an intention,
+ * and coercing either would put wrong numbers beside right ones.
  */
-export function compareReports(previous: FundReport, current: FundReport): LongitudinalResult {
+export function compareReports(
+  previous: ConsensusReport,
+  current: ConsensusReport,
+): LongitudinalResult {
   const blockers: Blocker[] = [];
 
-  if (!schemaCompatible(previous.schema_version, current.schema_version)) {
-    blockers.push(BLOCKERS.reportVersionMismatch(previous.schema_version, current.schema_version));
+  if (!schemaCompatible(previous.schema_version, SCHEMA_VERSION)) {
+    blockers.push(BLOCKERS.reportVersionMismatch(previous.schema_version, SCHEMA_VERSION));
   }
-  if (previous.benchmark.id !== current.benchmark.id) {
-    blockers.push(BLOCKERS.benchmarkMismatch(previous.benchmark.name, current.benchmark.name));
-  }
+
+  const before = new Set(previous.funds.map((f) => f.id));
+  const now = new Set(current.funds.map((f) => f.id));
+  const missing = [
+    ...[...before].filter((id) => !now.has(id)),
+    ...[...now].filter((id) => !before.has(id)),
+  ].sort();
+  if (missing.length > 0) blockers.push(BLOCKERS.fundSetMismatch(missing));
+
   if (blockers.length > 0) return { comparison: null, blockers };
 
-  const prev = new Map(previous.holdings.map((h) => [h.ticker, h]));
-  const curr = new Map(current.holdings.map((h) => [h.ticker, h]));
+  const funds: FundChanges[] = current.funds.map((fund) => {
+    const previousFund = previous.funds.find((f) => f.id === fund.id);
+    const was = weightsOf(previous, fund.id);
+    const is = weightsOf(current, fund.id);
 
-  const removed: WeightAt[] = [];
-  const added: WeightAt[] = [];
-  const moved: WeightMove[] = [];
-  let unchanged = 0;
+    const removed: WeightAt[] = [];
+    const added: WeightAt[] = [];
+    const moved: WeightMove[] = [];
+    let unchanged = 0;
 
-  for (const [ticker, h] of prev) {
-    const now = curr.get(ticker);
-    if (now === undefined) {
-      removed.push({
+    for (const [ticker, entry] of was) {
+      const nowHeld = is.get(ticker);
+      if (nowHeld === undefined) {
+        // Q5 reports the weight it *had*, which is the only weight there is.
+        removed.push({ ticker, ...(entry.name !== undefined ? { name: entry.name } : {}), weight: entry.w });
+        continue;
+      }
+      const change = nowHeld.w - entry.w;
+      if (change === 0) {
+        unchanged++;
+        continue;
+      }
+      const name = nowHeld.name ?? entry.name;
+      moved.push({
         ticker,
-        ...(h.name !== undefined ? { name: h.name } : {}),
-        weight: h.weight_normalised,
+        ...(name !== undefined ? { name } : {}),
+        weight_previous: entry.w,
+        weight_current: nowHeld.w,
+        change,
       });
-      continue;
     }
-    const change = now.weight_normalised - h.weight_normalised;
-    if (change === 0) {
-      unchanged++;
-      continue;
+
+    for (const [ticker, entry] of is) {
+      if (was.has(ticker)) continue;
+      added.push({ ticker, ...(entry.name !== undefined ? { name: entry.name } : {}), weight: entry.w });
     }
-    // The current report's name wins; the previous one stands in when this
-    // file omitted it. Display only either way (§5.1).
-    const name = now.name ?? h.name;
-    moved.push({
-      ticker,
-      ...(name !== undefined ? { name } : {}),
-      weight_previous: h.weight_normalised,
-      weight_current: now.weight_normalised,
-      change,
+
+    removed.sort((a, b) => (b.weight !== a.weight ? b.weight - a.weight : a.ticker.localeCompare(b.ticker)));
+    added.sort((a, b) => (b.weight !== a.weight ? b.weight - a.weight : a.ticker.localeCompare(b.ticker)));
+    moved.sort((a, b) => {
+      const d = Math.abs(b.change) - Math.abs(a.change);
+      return d !== 0 ? d : a.ticker.localeCompare(b.ticker);
     });
-  }
 
-  for (const [ticker, h] of curr) {
-    if (prev.has(ticker)) continue;
-    added.push({
-      ticker,
-      ...(h.name !== undefined ? { name: h.name } : {}),
-      weight: h.weight_normalised,
-    });
-  }
-
-  const byWeight = (a: WeightAt, b: WeightAt): number =>
-    b.weight - a.weight || (a.ticker < b.ticker ? -1 : 1);
-  removed.sort(byWeight);
-  added.sort(byWeight);
-  moved.sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || (a.ticker < b.ticker ? -1 : 1));
-
-  return {
-    comparison: {
-      previous_as_of: previous.fund.as_of,
-      current_as_of: current.fund.as_of,
-      benchmark_name: current.benchmark.name,
+    return {
+      fund_id: fund.id,
+      label: fund.label,
+      previous_as_of: previousFund?.as_of ?? null,
+      current_as_of: fund.as_of,
       removed,
       added,
       moved,
-      unchanged_names: unchanged,
+      unchanged,
       totals: {
-        previous_names: prev.size,
-        current_names: curr.size,
+        previous_names: was.size,
+        current_names: is.size,
         removed_weight: fsum(removed.map((r) => r.weight)),
         added_weight: fsum(added.map((a) => a.weight)),
       },
+    };
+  });
+
+  return {
+    comparison: {
+      previous_generated_at: previous.generated_at,
+      current_generated_at: current.generated_at,
+      funds,
     },
     blockers: [],
   };
 }
 
-/**
- * Days between two ISO dates, so the copy can say how long the interval was.
- *
- * The user is the only one who knows whether three months or three years is the
- * interval they meant, so this is reported rather than judged (SF-06's reasoning
- * applied to the fund's own dates).
- */
+/** Days between two ISO days. NaN when either will not parse. */
 export function daysBetween(earlier: string, later: string): number {
   const a = Date.parse(`${earlier}T00:00:00Z`);
   const b = Date.parse(`${later}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return Number.NaN;
+  if (Number.isNaN(a) || Number.isNaN(b)) return Number.NaN;
   return Math.round((b - a) / 86_400_000);
 }

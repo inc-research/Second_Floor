@@ -1,0 +1,12 @@
+Fund Holdings as at, 14-Aug-2026
+Local Symbol;Issue Name;Weighting;Base Market Value
+ALPHA;Alpha Industries Inc;0.1250;$125,000,000.00
+BETA;Beta Manufacturing Co;0.1025;$102,500,000.00
+GAMMA;Gamma Chemical Corp;0.0875;$87,500,000.00
+DELTA;Delta Logistics Ltd;0.0700;$70,000,000.00
+EPSILN;Epsilon Foods Inc;0.0650;$65,000,000.00
+ZETA;Zeta Energy Corp;0.0525;$52,500,000.00
+ETA;Eta Retail Group;0.0475;$47,500,000.00
+THETA;Theta Insurance Co;0.0400;$40,000,000.00
+SHORTC;Short Overlay Position;(0.0055);($5,500,000.00)
+USD;US DOLLAR;0.0055;$5,500,000.00
