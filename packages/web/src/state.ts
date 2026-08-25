@@ -33,7 +33,7 @@ export interface FundEntry {
   /** The file's text. Read here; never sent anywhere. */
   text: string;
   filename: string;
-  /** What the reader called it. Defaults to a guess from the file name. */
+  /** What the reader called it. Defaults to its place in the set. */
   id: string;
   basis: WeightBasis;
   loaded: LoadedFund;
@@ -71,27 +71,48 @@ export function initialState(): AppState {
   };
 }
 
+/** The name the first fund in the set is given. */
+export const BENCHMARK_NAME = 'Benchmark Fund';
+
 /**
- * A first guess at what to call a fund, from its file name.
+ * What to call a fund the reader has just added.
  *
- * Issuer downloads are named after the fund often enough to be worth trying —
- * `SMH_asof_20260818.csv`, `IVV_holdings.csv` — and the reader can always
- * change it. It never enters a computation; it is only ever a label.
+ * v2 shipped naming a fund after its file, on the reasoning that issuer
+ * downloads are named after the fund often enough to be worth trying. On real
+ * downloads they are not: `holdings.csv` became `HOLDIN`, and a second file
+ * from the same issuer became `HOLDIN2`. A report column headed `HOLDIN2`
+ * makes the reader remember which file that was, which is exactly the work the
+ * name was there to save.
+ *
+ * The name now says where the fund sits in the set. The first is the Benchmark
+ * Fund — the well-known one most readers bring as their own point of reference
+ * — and each one after it is a Check Fund, numbered in the order it was added.
+ * There is no ceiling: the set takes as many funds as the reader adds, so the
+ * numbering runs as far as they go. The file's own name is still printed
+ * beside it on the fund list, so which file this is has not been lost.
+ *
+ * The name is a label and nothing else. It never enters a computation, and the
+ * reader can change it. Nothing is measured against the Benchmark Fund in
+ * particular: every figure in the report is measured against the average of
+ * the whole set (SF-26), the same for all of them. The name says which file
+ * the reader brought as their reference point, not which one the arithmetic
+ * leans on.
  */
-export function idFromFilename(filename: string, taken: readonly string[]): string {
-  const base = filename.replace(/\.[^.]+$/, '');
-  const first = /^([A-Za-z]{1,6})(?:[^A-Za-z0-9]|$)/.exec(base);
-  const stem = first?.[1] ?? base.slice(0, 6);
-  const guess = (stem === '' ? 'FUND' : stem).toUpperCase();
-  if (!taken.includes(guess)) return guess;
-  let n = 2;
-  while (taken.includes(`${guess}${n}`)) n++;
-  return `${guess}${n}`;
+export function nameForNewFund(taken: readonly string[]): string {
+  if (!taken.includes(BENCHMARK_NAME)) return BENCHMARK_NAME;
+  let n = 1;
+  while (taken.includes(`Check Fund ${n}`)) n++;
+  return `Check Fund ${n}`;
+}
+
+/** Whether a name is one this page handed out, rather than one a reader typed. */
+export function isDefaultFundName(id: string): boolean {
+  return id === BENCHMARK_NAME || /^Check Fund \d+$/.test(id);
 }
 
 /** Read a file into the set. Never throws; an unreadable file says why. */
 export function addFund(state: AppState, text: string, filename: string): FundEntry {
-  const id = idFromFilename(filename, state.funds.map((f) => f.id));
+  const id = nameForNewFund(state.funds.map((f) => f.id));
   const entry: FundEntry = {
     key: state.nextKey++,
     text,
@@ -182,7 +203,13 @@ export function reportFilename(state: AppState): string {
 }
 
 function bundleName(report: ConsensusReport): string {
-  const ids = report.funds.map((f) => f.id.toLowerCase()).join('-');
   const day = report.generated_at.slice(0, 10);
-  return `second-floor-${ids}-${day}.zip`.replace(/[^a-z0-9.-]+/g, '-');
+  // Names the reader typed tell one report from another and belong in the file
+  // name. The names this page hands out do not — every set has a Benchmark Fund
+  // and a Check Fund 1 — and stringing them together makes a sixty-character
+  // name that says only how many funds there were. So say that instead.
+  const stem = report.funds.every((f) => isDefaultFundName(f.id))
+    ? `${report.funds.length}-funds`
+    : report.funds.map((f) => f.id.toLowerCase()).join('-');
+  return `second-floor-${stem}-${day}.zip`.replace(/[^a-z0-9.-]+/g, '-');
 }

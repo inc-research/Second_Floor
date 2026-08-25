@@ -67,7 +67,7 @@ function render(): void {
           onRename: (key, id) => {
             const entry = state.funds.find((f) => f.key === key);
             if (!entry) return;
-            entry.id = id.trim().toUpperCase() || entry.id;
+            entry.id = id.trim() || entry.id;
             rereadFund(state, key);
             render();
           },

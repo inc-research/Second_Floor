@@ -628,13 +628,69 @@ outgrown the benefit and the tutorial goes back to describing the route alone.
 
 ---
 
+## Fifth pass — after the first live run
+
+Settled 25 August 2026, on the first report run through the shipped v2 by someone who had not built
+it. Two things surfaced, and both are the same kind of mistake: the page knew something it never
+said out loud.
+
+### SF-38 · A fund is named for its place in the set, not for its file — and an id is not a ticker
+v2 named each fund from its file, on the reasoning that issuer downloads are named after the fund
+often enough to be worth trying: `SMH_asof_20260818.csv` becomes `SMH`. Real downloads are not named
+that way. A browser saves what the issuer sends, and what the issuer sends is `holdings.csv` — so
+the first fund was called `HOLDIN`, the six letters that survived the truncation, and the second was
+`HOLDIN2`. Those names then headed the columns of every table in the report.
+
+The failure is not that the guess was wrong. It is that a wrong guess here is *silent*: `HOLDIN2`
+looks exactly like a ticker, so it reads as information rather than as a shrug, and a reader with
+two files open has to work out which one it means. The name was there to save that work.
+
+Funds are named for their place in the set now. The first is the **Benchmark Fund** — the
+well-known one most readers bring as their own point of reference — and each one after it is
+**Check Fund 1**, **Check Fund 2**, and so on, as far as the reader adds files; there is no ceiling,
+the set takes what it is given. The file's own name is still printed beside each fund on the list,
+which is where a file name was always the useful thing.
+
+Naming one fund the Benchmark Fund is a name, and SF-26 is untouched by it: there is still no
+benchmark in this app, nothing is measured against that fund, and every figure in the report is a
+distance from the average of the whole set. The name says which file the reader brought as their
+reference point, not which one the arithmetic leans on — and the intake, the fund list and the
+report all say so in that many words, because a name this suggestive has to be disclaimed where it
+appears rather than in a glossary.
+
+With it goes the uppercasing. `loadFund` shouted every id, which was right when an id was four
+letters off a ticker and is wrong for `BENCHMARK FUND`. Ids are trimmed and otherwise left as
+written. The one thing that got shorter is the saved bundle's file name: stringing the default names
+together gave a sixty-character name that said only how many funds there were, so a set with no
+names the reader typed is saved as `second-floor-3-funds-2026-08-25.zip`, and a set with names the
+reader typed still carries them.
+
+*Reverses if:* readers rename funds routinely enough that the default is only ever a placeholder, at
+which point the name should be asked for at intake rather than guessed at all.
+
+### SF-39 · Every field that takes a holdings file is filled, not outlined
+The intake's button was filled in the house orange and the fund list's *Add another fund* was an
+outline, which was never decided — it is what `primary` on one and not the other happened to mean.
+Read down the page it says the app wants one file and tolerates the rest, when it cannot say
+anything at all until it has two.
+
+Every field that takes a holdings file now carries the fill. Buttons that only navigate — the
+tutorial, the glossary — keep the outline, and that difference is now carrying the distinction it
+was meant to. Each of those buttons also names the fund the click fills (`Check Fund 2 — choose the
+file`), so the slot is known before the file chooser opens rather than after.
+
+*Reverses if:* a page ever holds enough filled buttons that the fill stops meaning anything, which
+on a page with one action per step it does not.
+
+---
+
 ## Open, as of v2
 
 | # | Question | Blocking |
 |---|---|---|
 | ~~SF-O-03~~ | ~~Which further benchmarks are wanted?~~ **Closed by SF-26** — there are no benchmarks. A further reference point is a fund the reader downloads. | — |
 | SF-O-04 | Is `second-floor` free on GitHub, and does the family want one org for both floors? | Repo creation |
-| ~~SF-O-05~~ | ~~Does the report need the fund's own name in it by default?~~ **Closed** — every fund carries a `label`, defaulted from the file name and editable, because with several funds in one report they have to be told apart. It is never an input to a computation (FF D-02). | — |
+| ~~SF-O-05~~ | ~~Does the report need the fund's own name in it by default?~~ **Closed** — every fund carries a `label`, editable, because with several funds in one report they have to be told apart. It is never an input to a computation (FF D-02). It defaulted from the file name until SF-38, and now defaults to the fund's place in the set. | — |
 | SF-O-06 | Should a set of funds be comparable when their as-of dates differ by more than a few days, or refused? Today it warns and runs, and the implied-price check gives a second opinion. | Post-v2 |
 | SF-O-07 | Is a curated links-only quick-add list (ticker → issuer download page) worth the maintenance the tutorial's four links already cost? | Post-v2 |
 | SF-O-08 | Should the report offer the raw file as the issuer published it, alongside the bundle, for a reader who wants to check the arithmetic by hand? | Post-v2 |

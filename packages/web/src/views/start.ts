@@ -32,12 +32,20 @@ export async function textOfChosenFile(file: File): Promise<string> {
   return looksLikeXlsx(bytes) ? xlsxToCsv(bytes) : new TextDecoder().decode(bytes);
 }
 
-/** A hidden file input, clicked by a visible button. Used by several views. */
+/**
+ * A hidden file input, clicked by a visible button. Used by several views.
+ *
+ * `label` names the field for anyone who reaches it without seeing the button
+ * — the button's own words are the label for everybody else, and the two say
+ * the same thing on purpose.
+ */
 export function filePicker(
   accept: string,
   onChosen: (file: File) => void,
+  label?: string,
 ): HTMLInputElement {
   const input = el('input', { type: 'file' }) as HTMLInputElement;
+  if (label !== undefined) input.setAttribute('aria-label', label);
   // `accept` is not in the vendored dom.ts's attribute list, and that file is
   // not edited in place (SF-17). Set directly; it is a hint to the file chooser
   // and never a filter this page relies on.
@@ -75,7 +83,7 @@ export function startView(h: StartHandlers): HTMLElement {
         root.appendChild(problem);
       }
     })();
-  });
+  }, 'Benchmark Fund — choose the file');
 
   append(root, [
     el(
@@ -88,8 +96,13 @@ export function startView(h: StartHandlers): HTMLElement {
       {},
       'There is no index built in. You bring every fund yourself, including the well-known one you want to measure the others against — which is just another holdings file, downloaded the same way. Nothing is uploaded anywhere; the files are read here, on your own machine, and this page makes no connection to anything once it has loaded.',
     ),
+    el(
+      'p',
+      {},
+      'Start with that well-known one. It is called the Benchmark Fund here, and the funds you add after it are Check Fund 1, Check Fund 2, and so on — names for keeping them apart in the tables further on, and nothing more. Every figure is measured against the average of the whole set, so no fund here is the one the others answer to.',
+    ),
     picker,
-    el('button', { class: 'card primary', onclick: () => picker.click() }, 'Add a fund'),
+    el('button', { class: 'card primary', onclick: () => picker.click() }, 'Benchmark Fund — choose the file'),
     el(
       'p',
       { class: 'faint' },

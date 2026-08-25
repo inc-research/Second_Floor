@@ -71,10 +71,19 @@ You can add more than two — the more funds in the set, the more useful the
 
 ## Step 4: Upload both (or all) files to Second Floor
 
-Use the **Add Fund** button for each file. Second Floor will show you what
-it detected for each one (ticker, weight, and — if available — an "as of"
-date pulled from the file) before running the comparison, so you can catch
-a wrong file before generating a report.
+Each file gets its own button, and the button says which fund it fills.
+The first is the **Benchmark Fund** — start with the well-known one you
+want to measure the others against — and the ones after it are **Check
+Fund 1**, **Check Fund 2**, and so on, for as many funds as you add.
+
+Those are labels for telling the funds apart in the report's tables, and
+you can type over any of them on the fund list. Nothing is measured
+against the Benchmark Fund in particular: every figure in the report is a
+distance from the average of the whole set you gave it.
+
+Second Floor will show you what it detected for each file (ticker, weight,
+and — if available — an "as of" date pulled from the file) before running
+the comparison, so you can catch a wrong file before generating a report.
 
 ## Step 5: Read the report
 

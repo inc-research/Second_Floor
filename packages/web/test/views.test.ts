@@ -85,6 +85,16 @@ describe('the intake', () => {
     });
   });
 
+  test('the button says which fund it fills, and it is the Benchmark Fund', async () => {
+    await withDom(async () => {
+      const { startView } = await import('../src/views/start.ts');
+      const rendered = text(startView(NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Benchmark Fund — choose the file/);
+      // And it says the name is a name, not a reference the arithmetic uses.
+      assert.match(rendered, /measured against the average of the whole set/);
+    });
+  });
+
   test('it describes the route to a holdings file rather than linking it', async () => {
     await withDom(async () => {
       const { startView } = await import('../src/views/start.ts');
@@ -134,6 +144,64 @@ describe('the fund list', () => {
       const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
       assert.match(rendered, /every difference is simply the gap between the pair/);
     });
+  });
+
+  test('funds are named for their place in the set, not for their file', async () => {
+    await withDom(async () => {
+      const { fundsView } = await import('../src/views/funds.ts');
+      const { initialState, addFund } = await import('../src/state.ts');
+      const state = initialState();
+      // Both files named the way an issuer names them — the case that used to
+      // produce HOLDIN and HOLDIN2.
+      addFund(state, fixture('squash_dotted_style.csv'), 'holdings.csv');
+      addFund(state, fixture('squash_joined_style.csv'), 'holdings (1).csv');
+      assert.deepEqual(
+        state.funds.map((f) => f.id),
+        ['Benchmark Fund', 'Check Fund 1'],
+      );
+      assert.deepEqual(
+        state.funds.map((f) => f.loaded.summary.label),
+        ['Benchmark Fund', 'Check Fund 1'],
+      );
+      // The button names the slot the next file lands in.
+      const rendered = text(fundsView(state, NOOP) as unknown as FakeElement);
+      assert.match(rendered, /Check Fund 2 — choose the file/);
+      // The file is still identified, in the place a file name belongs.
+      assert.match(rendered, /holdings\.csv/);
+    });
+  });
+
+  test('the numbering closes the gap a removed fund leaves', async () => {
+    const { initialState, addFund, removeFund } = await import('../src/state.ts');
+    const state = initialState();
+    addFund(state, fixture('squash_dotted_style.csv'), 'a.csv');
+    addFund(state, fixture('squash_joined_style.csv'), 'b.csv');
+    addFund(state, fixture('consensus_c_style.csv'), 'c.csv');
+    removeFund(state, state.funds[1]!.key);
+    addFund(state, fixture('squash_joined_style.csv'), 'd.csv');
+    // Check Fund 1 was freed, so the new fund takes it rather than becoming a
+    // fourth name for a set of three.
+    assert.deepEqual(
+      state.funds.map((f) => f.id),
+      ['Benchmark Fund', 'Check Fund 2', 'Check Fund 1'],
+    );
+  });
+
+  test('the saved bundle is named for what tells one report from another', async () => {
+    const { initialState, addFund, computeReport, reportFilename } = await import(
+      '../src/state.ts'
+    );
+    const state = initialState();
+    addFund(state, fixture('squash_dotted_style.csv'), 'holdings.csv');
+    addFund(state, fixture('squash_joined_style.csv'), 'holdings (1).csv');
+    computeReport(state);
+    // Default names say nothing a folder of reports could sort on.
+    assert.match(reportFilename(state), /^second-floor-2-funds-\d{4}-\d{2}-\d{2}\.zip$/);
+
+    state.funds[0]!.id = 'SPY';
+    state.funds[0]!.loaded.summary.id = 'SPY';
+    computeReport(state);
+    assert.match(reportFilename(state), /^second-floor-spy-check-fund-1-\d{4}/);
   });
 
   test('a file nothing could be read from says why, with a remedy', async () => {

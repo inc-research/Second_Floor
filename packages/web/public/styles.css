@@ -317,7 +317,15 @@ select:hover, input[type='text']:hover, input[type='date']:hover {
 }
 
 /* The buttons that open a file chooser are fields in everything but markup, so
- * they carry the same mark. */
+ * they carry the same mark.
+ *
+ * The ones that take a holdings file — the Benchmark Fund on the intake, each
+ * Check Fund on the list — carry `primary` as well and are filled with
+ * --accent-solid. They were not: the intake's button was filled and the one
+ * that adds the second fund was not, so the page looked as though it wanted one
+ * file and tolerated the rest, when it needs two before it can say anything at
+ * all. Same act, same button. The buttons that only navigate — the tutorial,
+ * the glossary — keep the outline, which is what still tells the two apart. */
 button.card.primary, button.card {
   border-color: var(--accent);
 }

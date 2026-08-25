@@ -19,7 +19,7 @@ import { el, append, table } from '../dom.ts';
 import { pct, readableReason } from '../shim.ts';
 import { filePicker, textOfChosenFile } from './start.ts';
 import type { AppState, FundEntry } from '../state.ts';
-import { canCompare } from '../state.ts';
+import { canCompare, nameForNewFund } from '../state.ts';
 
 export interface FundsHandlers {
   onFile: (text: string, filename: string) => void;
@@ -36,7 +36,11 @@ function fundPanel(entry: FundEntry, h: FundsHandlers): HTMLElement {
   const f = entry.loaded.summary;
 
   const head = el('div', { class: 'fund-head' });
-  const name = el('input', { type: 'text', value: entry.id, 'aria-label': 'What to call this fund' }) as HTMLInputElement;
+  const name = el('input', {
+    type: 'text',
+    value: entry.id,
+    'aria-label': `What to call this fund, now ${entry.id}`,
+  }) as HTMLInputElement;
   name.addEventListener('change', () => h.onRename(entry.key, name.value));
   append(head, [
     name,
@@ -173,6 +177,9 @@ export function fundsView(state: AppState, h: FundsHandlers): HTMLElement {
 
   for (const entry of state.funds) root.appendChild(fundPanel(entry, h));
 
+  // The next name in the set, so the button says which fund this click fills
+  // rather than leaving the reader to find out after choosing.
+  const next = nameForNewFund(state.funds.map((f) => f.id));
   const picker = filePicker('.csv,.xlsx,.txt,text/csv', (file) => {
     void (async () => {
       try {
@@ -190,10 +197,19 @@ export function fundsView(state: AppState, h: FundsHandlers): HTMLElement {
         root.appendChild(problem);
       }
     })();
-  });
+  }, `${next} — choose the file`);
   append(root, [
     picker,
-    el('button', { class: 'card', onclick: () => picker.click() }, 'Add another fund'),
+    el(
+      'button',
+      { class: 'card primary', onclick: () => picker.click() },
+      `${next} — choose the file`,
+    ),
+    el(
+      'p',
+      { class: 'faint' },
+      'The names are labels for telling the funds apart in the tables, and you can type over any of them. Nothing is measured against the Benchmark Fund in particular — every figure here is measured against the average of the whole set.',
+    ),
   ]);
 
   if (state.funds.length === 1) {

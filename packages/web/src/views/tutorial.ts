@@ -198,7 +198,7 @@ export function tutorialView(h: TutorialHandlers): HTMLElement {
     el(
       'p',
       {},
-      'Use Add a fund for each file. Before it compares anything, this page shows you what it made of each file — which column it took the symbols from, where the weights came from, and what day the file says it is from. Check that against the file itself. It is much easier to catch the wrong file there than in the report.',
+      'There is a button for each file, and it names the fund it fills: the first is the Benchmark Fund — the well-known one you are measuring the others against — and the ones after it are Check Fund 1, Check Fund 2, and so on, for as many funds as you add. Those are names for telling them apart in the tables, and you can type over any of them. Before it compares anything, this page shows you what it made of each file — which column it took the symbols from, where the weights came from, and what day the file says it is from. Check that against the file itself. It is much easier to catch the wrong file there than in the report.',
     ),
   ]);
   root.appendChild(step4);
@@ -249,7 +249,7 @@ export function tutorialView(h: TutorialHandlers): HTMLElement {
 
   const actions = el('div', { class: 'actions' });
   append(actions, [
-    el('button', { class: 'primary', onclick: () => h.onStart() }, 'Add a fund'),
+    el('button', { class: 'primary', onclick: () => h.onStart() }, 'Take me to the funds'),
     el('button', { onclick: () => h.onBack() }, 'Back'),
   ]);
   root.appendChild(actions);

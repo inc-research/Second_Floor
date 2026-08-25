@@ -229,11 +229,18 @@ export function readMeFirst(report: ConsensusReport): string {
     '',
   ];
 
+  // The column was eight wide, from the days when an id was a four-letter
+  // ticker; a fund is named for its place in the set now — `Benchmark Fund`,
+  // `Check Fund 1` — so the width comes from the names actually in this report.
+  // And the label is the id unless the reader gave a separate one, so it is
+  // printed only when it says something the id does not.
+  const idWidth = Math.max(8, ...report.funds.map((f) => f.id.length));
+  const indent = ' '.repeat(idWidth + 3);
   for (const f of report.funds) {
     lines.push(
-      `  ${f.id.padEnd(8)} ${f.label}`,
-      `           ${f.positions} holdings, from ${f.as_of ?? 'an unstated date'}`,
-      `           weights ${f.basis === 'market_value' ? 'worked out from what each holding is worth' : 'as the fund published them'}${f.rows_excluded > 0 ? `, ${f.rows_excluded} rows set aside` : ''}`,
+      f.label === f.id ? `  ${f.id}` : `  ${f.id.padEnd(idWidth)} ${f.label}`,
+      `${indent}${f.positions} holdings, from ${f.as_of ?? 'an unstated date'}`,
+      `${indent}weights ${f.basis === 'market_value' ? 'worked out from what each holding is worth' : 'as the fund published them'}${f.rows_excluded > 0 ? `, ${f.rows_excluded} rows set aside` : ''}`,
       '',
     );
   }

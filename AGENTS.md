@@ -226,7 +226,10 @@ focus_tickers[]  excluded[]  remaps[]  date_alignment[]  warnings[]  blockers[]
 answer them next quarter.
 
 `funds[].label` is user-supplied and never enters a computation (FF D-02) — but unlike v1 it is
-*required*, because a report about several funds has to be able to tell them apart.
+*required*, because a report about several funds has to be able to tell them apart. Both it and
+`funds[].id` default to the fund's place in the set — `Benchmark Fund`, then `Check Fund 1`,
+`Check Fund 2`, as far as the reader adds files — and neither is uppercased or otherwise reshaped;
+an id is a name, not a ticker (SF-38).
 
 ### `holdings_mapping`
 

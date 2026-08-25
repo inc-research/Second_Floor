@@ -262,6 +262,15 @@ describe('§10 — the as-of date', () => {
     assert.equal(fund.summary.as_of, null);
     assert.ok(fund.warnings.some((w) => w.code === 'date_unknown'));
   });
+
+  test('a fund is called what it was called, trimmed and not shouted', () => {
+    // The id used to be uppercased, from when it was a four-letter ticker. It
+    // is a name now, and it reaches report headings and the text report as the
+    // caller wrote it.
+    const fund = loadFund(fixture('clean_style.csv'), { id: '  Benchmark Fund  ' });
+    assert.equal(fund.summary.id, 'Benchmark Fund');
+    assert.equal(fund.summary.label, 'Benchmark Fund');
+  });
 });
 
 describe('the weight basis', () => {

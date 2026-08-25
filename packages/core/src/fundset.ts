@@ -164,7 +164,11 @@ function emptyFund(id: string, blockers: Blocker[], filename?: string): LoadedFu
  * it, which is the only form of failure this app has (INV-2).
  */
 export function loadFund(text: string, options: LoadFundOptions): LoadedFund {
-  const id = options.id.trim().toUpperCase();
+  // Trimmed, and otherwise left as the caller wrote it. This used to be
+  // uppercased, from the days when an id was a four-letter ticker; a fund is
+  // named for its place in the set now — `Benchmark Fund`, `Check Fund 1` —
+  // and shouting it in a report column heading helps nobody.
+  const id = options.id.trim();
   const warnings: Warning[] = [];
 
   const raw = toGrid(text);
