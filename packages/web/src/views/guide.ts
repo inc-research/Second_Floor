@@ -1,115 +1,93 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: CC-BY-4.0
+//
+// The glossary. Prose is CC BY 4.0; the surrounding code is MIT.
+//
+// Every term the report uses, explained before it is named. The rule is the
+// same as everywhere else: mechanism first, the word second, and never a
+// verdict — nothing here says whether any of this is good.
 
 import { el, append } from '../dom.ts';
-import { BENCHMARK_CHOICES } from '../shim.ts';
 
 export interface GuideHandlers {
   onBack: () => void;
 }
 
-/**
- * The longer explanation, for a reader who wants one.
- *
- * Kept out of the main path because the main path should be: choose a file,
- * read the answer. This is here for the person who wants to know what a
- * percentage point is before they trust a table full of them (SF-22).
- */
+const ENTRIES: readonly (readonly [string, string])[] = [
+  [
+    'A fund',
+    'A pot of money belonging to lots of people at once, spent on shares in many companies at the same time. Buying one share of the fund buys you a sliver of everything it holds.',
+  ],
+  [
+    'A holdings file',
+    'The list the fund publishes of everything it owns, and how much of the fund each thing makes up. Most funds publish one every day, free and without an account.',
+  ],
+  [
+    'A weight, or a share of the fund',
+    'How much of the fund’s money is in one company, written as a percentage. A company at 5% means five pence of every pound in the fund is in that one company.',
+  ],
+  [
+    'A percentage point',
+    'The gap between two percentages. If one fund puts 6% into a company and another puts 5%, the gap is one percentage point. Writing that as “1%” would mean something else and much smaller — a hundredth of the 5%, not a whole point of it — which is why this page always says points.',
+  ],
+  [
+    'A basis point',
+    'A hundredth of a percentage point. Funds following the same list of companies often differ by amounts too small to see in two decimal places of a percentage, so this page uses the finer unit for those. A gap of half a percentage point is 50 basis points.',
+  ],
+  [
+    'The average this page compares against',
+    'For each company, the average of what the funds holding it put into it. There is no outside list involved. It is made out of exactly the funds you added, so adding or removing one changes every figure.',
+  ],
+  [
+    'Holding more, or less, than the others',
+    'A fund whose share of a company is above that average, or below it. It is a statement about these funds only. It does not say whether any fund is doing what it set out to do, and it is not a view on whether holding more is a good idea.',
+  ],
+  [
+    'Leaving a fund out of its own average',
+    'When there are only a handful of funds, a fund pulls the average toward itself and its own gap then looks smaller than it is. So the main figure compares each fund against the average of the others, with that fund taken out. With three funds, one that really sits 3 basis points from the other two shows only 2 against an average that includes it.',
+  ],
+  [
+    'What some funds hold and others do not',
+    'Two funds meant to follow the same list of companies hold much the same companies. When one holds something another does not, that is either a real difference in how it was built — it may hold a sample rather than every name, or leave out the smallest — or something wrong with the file. Either matters more than a difference in amounts, so it is shown first.',
+  ],
+  [
+    'Scaling the weights',
+    'A holdings file is not only shares: it also has cash, money-market funds, futures, and book-keeping lines. Those come out, and what is left is scaled back up to 100% so the funds can be compared. Without it, a fund simply sitting on more cash would appear to hold less of every single company — true arithmetic, false answer.',
+  ],
+  [
+    'Where the weights come from',
+    'Some funds publish both a percentage and what each holding is worth. The percentage is rounded, usually to two decimal places, which cannot express a difference finer than half a basis point. What a holding is worth carries full precision, so it is preferred where a file gives it. Which was used is stated for every fund.',
+  ],
+  [
+    'A difference too small to count',
+    'If the least precise fund in your set publishes to two decimal places, no difference smaller than half a basis point can be told from its rounding. Anything inside that is shown as about the same, rather than dressed up as a finding.',
+  ],
+  [
+    'The date a file is from',
+    'Prices move, and a fund’s weights move with them even when it has bought and sold nothing. Two files from different days differ partly for that reason. This page finds each file’s date where it can, says where it found it, and says so when two files are far apart.',
+  ],
+  [
+    'Share classes',
+    'Some companies have two kinds of share, written as something like BRK.B. Different fund companies punctuate that differently — BRK.B, BRK-B, BRKB — and this page brings those together where it can be sure they are the same thing. Where it cannot be sure, it leaves them apart and says so, because wrongly merging two companies is worse than leaving one unmatched.',
+  ],
+];
+
 export function guideView(h: GuideHandlers): HTMLElement {
-  const root = el('div', {});
-
+  const root = el('section');
   append(root, [
-    el('h1', {}, 'How to use this, and what the words mean'),
-
-    el('h2', {}, 'What a fund is, and what an index is'),
-    el('p', {},
-      'A fund is a pot of money that owns a lot of different investments at once, so that you own ' +
-      'a slice of all of them rather than picking companies yourself. An index is not a pot of ' +
-      'money at all — it is a published list of companies, kept by a company that publishes ' +
-      'lists. The S&P 500 is a list of about five hundred large American companies. Nobody owns ' +
-      'an index. Funds copy them.'),
-    el('p', {},
-      'A fund that says it tracks an index is saying it tries to own the same companies in the ' +
-      'same proportions. A fund that says it is measured against an index is saying something ' +
-      'weaker: that the index is the yardstick, not the plan. Those are different promises, and ' +
-      'the difference shows up in what the fund actually holds.'),
-
-    el('h2', {}, 'What a weight is'),
-    el('p', {},
-      'Every holding in a fund is some percentage of the fund’s money. That percentage is its ' +
-      'weight. If a fund has a hundred dollars and eight of them are in one company, that ' +
-      'company’s weight is 8%. Index lists work the same way: bigger companies count for more.'),
-    el('p', {},
-      'Weights are not chosen once and left alone. When one company’s shares rise faster than ' +
-      'everything else in the fund, its weight rises too, without anyone buying a single share. ' +
-      'This is worth remembering when you compare two reports a year apart.'),
-
-    el('h2', {}, 'What a percentage point is'),
-    el('p', {},
-      'This page reports differences in percentage points, and the distinction matters. If a fund ' +
-      'holds a company at 8.59% and the index holds it at 7.62%, the difference is 0.97 ' +
-      'percentage points — the plain gap between the two numbers. Written as “0.97%” it would ' +
-      'read as a much smaller thing: about one per cent of 7.62, which is 0.08. So: points for ' +
-      'the gap, per cent for the share.'),
-
-    el('h2', {}, 'Why the numbers get scaled'),
-    el('p', {},
-      'The percentages in a holdings file rarely add up to exactly 100. A fund holding cash and ' +
-      'options alongside its shares may add up to 87% in shares. A fund whose file lists only its ' +
-      'largest positions adds up to less still. Meanwhile the index list adds up to about 100 by ' +
-      'construction.'),
-    el('p', {},
-      'Subtracting one from the other as they come would measure the gap between the two totals ' +
-      'rather than the gap between the holdings. So both sides are scaled to add up to 100 first, ' +
-      'and the report tells you what the fund’s shares originally added up to, so you can see ' +
-      'that the scaling happened and by how much.'),
-
-    el('h2', {}, 'Why some things are set aside'),
-    el('p', {},
-      'A fund can hold things that are not shares in companies: cash, government bonds, contracts ' +
-      'called options, or even other funds. None of those can be matched against a list of ' +
-      'companies. They are set aside before the comparison and then listed for you, with what ' +
-      'each one is and how much of the fund it makes up — because if the shares add up to 87%, ' +
-      'you should be able to see the other 13% rather than wonder about it.'),
-
-    el('h2', {}, 'When a fund holds one big fund'),
-    el('p', {},
-      'Some funds own a single other fund and nothing else. If yours does, this page tells you ' +
-      'so and stops: it reads one file at a time and does not open the fund inside. To see ' +
-      'through, download the holdings file for that inner fund — its ticker is right there in ' +
-      'the report — and read that one here instead.'),
-
-    el('h2', {}, 'Which indexes are included'),
-    el('p', {},
-      'These lists are copied by hand from a public source on the date shown, and refreshed by ' +
-      'hand as the indexes change. That date is printed on every report. Nothing is fetched ' +
-      'while you use this page.'),
-    el('ul', {}, ...BENCHMARK_CHOICES.map((b) =>
-      el('li', {}, `${b.name} — list as of ${b.as_of}`))),
-
-    el('h2', {}, 'Keeping reports and comparing them later'),
-    el('p', {},
-      'After the comparison, the Download button saves a file ending in .json. That file is the ' +
-      'report — everything on the screen and the full lists that were too long to show. Keep it ' +
-      'somewhere you can find it: a folder per fund works well.'),
-    el('p', {},
-      'The next time you download fresh holdings, run them through this page and then open your ' +
-      'saved file. You get three more answers: what the fund has sold, what it has bought, and ' +
-      'how the amounts of everything else have shifted.'),
-    el('p', { class: 'quiet' },
-      'The saved file is on your computer only. This page has no account, stores nothing, and ' +
-      'sends nothing anywhere, so your copy is the only copy. If you lose it, the comparison ' +
-      'across time is simply not available until you have two reports again.'),
-
-    el('h2', {}, 'What this page will not tell you'),
-    el('p', {},
-      'Whether a fund is a good one. Whether holding more of a company than the index does is ' +
-      'wise or unwise. What you should do about any of it. Those are questions about your money ' +
-      'and your circumstances, and this page knows nothing about either. What it can do is show ' +
-      'you, exactly and without spin, what is actually in the thing you own.'),
-
-    el('hr', {}),
-    el('p', {}, el('button', { onclick: h.onBack }, 'Back')),
+    el('h1', {}, 'What the words mean'),
+    el(
+      'p',
+      {},
+      'Nothing here assumes you have seen any of it before, and nothing here is an opinion about any fund.',
+    ),
   ]);
 
+  const dl = el('dl');
+  for (const [term, meaning] of ENTRIES) {
+    dl.appendChild(el('dt', {}, term));
+    dl.appendChild(el('dd', {}, meaning));
+  }
+  root.appendChild(dl);
+  root.appendChild(el('button', { onclick: () => h.onBack() }, 'Back'));
   return root;
 }

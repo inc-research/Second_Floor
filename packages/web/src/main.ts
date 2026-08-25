@@ -13,21 +13,22 @@
  */
 
 import { el, clear, append, toast } from './dom.ts';
-import { SHIPPED_MAPPINGS } from './shim.ts';
 import {
+  addFund,
   computeReport,
-  ingestCsv,
   initialState,
   loadPrevious,
+  removeFund,
+  rereadFund,
   reportFilename,
-  reread,
   type AppState,
 } from './state.ts';
 import { startView } from './views/start.ts';
-import { mapperView } from './views/mapper.ts';
+import { fundsView } from './views/funds.ts';
 import { reportView, downloadReport } from './views/report.ts';
 import { changesView } from './views/changes.ts';
 import { guideView } from './views/guide.ts';
+import { tutorialView } from './views/tutorial.ts';
 
 const state: AppState = initialState();
 
@@ -45,46 +46,52 @@ function render(): void {
   switch (state.view) {
     case 'start':
       append(main, [
-        startView(state, {
-          onCsv: (text, filename) => {
-            ingestCsv(state, text, filename);
-            go('mapper');
+        startView({
+          onFile: (text, filename) => {
+            addFund(state, text, filename);
+            go('funds');
           },
+          onTutorial: () => go('tutorial'),
           onGuide: () => go('guide'),
         }),
       ]);
       break;
 
-    case 'mapper':
+    case 'funds':
       append(main, [
-        mapperView(state, {
-          onMappingChange: (name) => {
-            state.mapping = SHIPPED_MAPPINGS.find((m) => m.name === name) ?? null;
-            state.account = null;
-            reread(state);
+        fundsView(state, {
+          onFile: (text, filename) => {
+            addFund(state, text, filename);
             render();
           },
-          onAccountChange: (account) => {
-            state.account = account;
-            reread(state);
+          onRename: (key, id) => {
+            const entry = state.funds.find((f) => f.key === key);
+            if (!entry) return;
+            entry.id = id.trim().toUpperCase() || entry.id;
+            rereadFund(state, key);
             render();
           },
-          onBenchmarkChange: (id) => {
-            state.benchmarkId = id;
+          onBasisChange: (key, basis) => {
+            const entry = state.funds.find((f) => f.key === key);
+            if (!entry) return;
+            entry.basis = basis;
+            rereadFund(state, key);
+            render();
           },
-          onAsOfChange: (date) => {
-            state.asOf = date;
+          onRemove: (key) => {
+            removeFund(state, key);
+            if (state.funds.length === 0) go('start');
+            else render();
           },
-          onLabelChange: (label) => {
-            state.label = label;
+          onFocusChange: (value) => {
+            state.focus = value;
           },
           onCompare: () => {
             computeReport(state);
             go('report');
           },
           onBack: () => {
-            const fresh = initialState();
-            Object.assign(state, fresh);
+            Object.assign(state, initialState());
             go('start');
           },
         }),
@@ -100,12 +107,12 @@ function render(): void {
         reportView(state, {
           onDownload: () => {
             downloadReport(state.report!, reportFilename(state));
-            toast('Report saved. Keep it — you can compare against it next time.');
+            toast('Saved. Keep it — you can open it here again next quarter.');
           },
           onLoadPrevious: (text) => {
             const problem = loadPrevious(state, text);
             if (problem) {
-              toast(problem);
+              toast('That file could not be read as a saved report.');
               render();
               return;
             }
@@ -113,9 +120,9 @@ function render(): void {
               go('changes');
             } else {
               // compareReports refused, and said why. The blockers are on state
-              // and render on the report view (INV-2).
+              // and render at the top of the report (INV-2).
               render();
-              toast('Those two reports cannot be compared. The reason is at the top of the page.');
+              toast('Those two reports cannot be lined up. The reason is at the top of the page.');
             }
           },
           onChanges: () => go('changes'),
@@ -135,9 +142,20 @@ function render(): void {
       append(main, [changesView(state, { onBack: () => go('report') })]);
       break;
 
+    case 'tutorial':
+      append(main, [
+        tutorialView({
+          onBack: () => go(state.funds.length > 0 ? 'funds' : 'start'),
+          onStart: () => go(state.funds.length > 0 ? 'funds' : 'start'),
+        }),
+      ]);
+      break;
+
     case 'guide':
       append(main, [
-        guideView({ onBack: () => go(state.report ? 'report' : 'start') }),
+        guideView({
+          onBack: () => go(state.report ? 'report' : state.funds.length > 0 ? 'funds' : 'start'),
+        }),
       ]);
       break;
   }
@@ -145,14 +163,19 @@ function render(): void {
   renderNav();
 }
 
-/** The masthead's one link, which changes with where you are. */
+/** The masthead's links, which change with where you are. */
 function renderNav(): void {
   const nav = document.getElementById('nav');
   if (!nav) return;
   clear(nav);
+  const links: HTMLElement[] = [];
   if (state.view !== 'guide') {
-    append(nav, [el('button', { onclick: () => go('guide') }, 'What the words mean')]);
+    links.push(el('button', { onclick: () => go('guide') }, 'What the words mean'));
   }
+  if (state.view !== 'tutorial') {
+    links.push(el('button', { onclick: () => go('tutorial') }, 'How to get a holdings file'));
+  }
+  append(nav, links);
 }
 
 render();

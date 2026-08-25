@@ -1,21 +1,40 @@
 // SPDX-License-Identifier: MIT
 
-import { el, append, download, copyText } from '../dom.ts';
+/**
+ * The report.
+ *
+ * Membership leads, ahead of any weight difference — that ordering is the
+ * method's, not a layout preference, and the specification is explicit about
+ * it. Nothing renders without its caveat: `section()` pulls the copy for a key
+ * and prints the mechanism above the figures and what would change them below,
+ * so a table cannot reach the page on its own.
+ *
+ * Colour carries direction only, never size, and never on its own: every
+ * coloured cell also carries a sign or a word, so the report survives being
+ * printed, screenshotted in grey, or read by someone who does not tell red from
+ * green.
+ */
+
+import { el, append, table, copyText } from '../dom.ts';
+import { directionTable, directional, plain, type Cell } from '../table.ts';
 import {
-  benchmarkOnlyWeight,
-  fundOnlyWeight,
+  bp,
+  bundleZip,
+  largestDeviations,
   pct,
-  points,
   plainDeck,
-  readableExclusion,
+  points,
+  readableReason,
   renderReport,
-  sharedWeightInBenchmark,
-  sharedWeightInFund,
-  type Comparison,
-  type FundReport,
+  shortVerdict,
+  type ConsensusReport,
+  type ConsensusResult,
+  type SectionKey,
 } from '../shim.ts';
+import { filePicker } from './start.ts';
 import type { AppState } from '../state.ts';
-import type { SectionKey } from '@second-floor/copy';
+
+const MAX_ROWS = 30;
 
 export interface ReportHandlers {
   onDownload: () => void;
@@ -24,231 +43,281 @@ export interface ReportHandlers {
   onBack: () => void;
 }
 
-/** How many rows to show before offering the rest through the download. */
-const MAX_ROWS = 30;
-
-/**
- * A section: the question as the heading, the mechanism, the figures, and what
- * would change it. Nothing renders without its caveat (INV-1).
- */
-function section(key: SectionKey, body: HTMLElement[], absent: boolean): HTMLElement {
-  const copy = plainDeck[key];
-  const root = el('section', {}, el('h2', {}, copy.title));
-  if (absent) {
-    append(root, [el('p', { class: 'quiet' }, copy.whenAbsent)]);
-    return root;
+/** A section with its copy. Figures never appear without the caveat (INV-1). */
+function section(key: SectionKey, body: HTMLElement | null, absent = false): HTMLElement {
+  const s = plainDeck[key];
+  const node = el('section');
+  append(node, [el('h2', {}, s.title), el('p', {}, s.mechanism)]);
+  if (absent || body === null) {
+    node.appendChild(el('p', { class: 'faint' }, s.whenAbsent));
+  } else {
+    node.appendChild(body);
   }
-  append(root, [el('p', {}, copy.mechanism)]);
-  append(root, body);
-  append(root, [el('p', { class: 'assumption' }, `What would change this: ${copy.whatWouldChangeIt}`)]);
-  return root;
+  node.appendChild(
+    el('p', { class: 'faint' }, `What would change this: ${s.whatWouldChangeIt}`),
+  );
+  return node;
 }
 
-function moreRow(total: number, shown: number): HTMLElement | null {
-  if (total <= shown) return null;
-  return el('p', { class: 'faint' },
-    `${total - shown} more are not shown here. The downloaded file has every one of them.`);
-}
-
-/**
- * A table whose numeric cells carry direction.
- *
- * Colour is the second channel, never the only one (SF-21): the sign is in the
- * cell text, so the meaning survives greyscale printing and readers who do not
- * distinguish red from green.
- */
-function differenceTable(rows: Comparison['shared']): HTMLElement {
-  const head = el('tr', {},
-    el('th', {}, 'Company'),
-    el('th', {}, 'Ticker'),
-    el('th', { class: 'num' }, 'In the fund'),
-    el('th', { class: 'num' }, 'In the index'),
-    el('th', { class: 'num' }, 'Difference'));
-
-  const body = rows.slice(0, MAX_ROWS).map((r) =>
-    el('tr', {},
-      el('td', {}, r.name ?? '—'),
-      el('td', { class: 'ticker' }, r.ticker),
-      el('td', { class: 'num' }, pct(r.weight_fund)),
-      el('td', { class: 'num' }, pct(r.weight_benchmark)),
-      el('td', { class: `num ${r.difference > 0 ? 'above' : r.difference < 0 ? 'below' : ''}` },
-        points(r.difference))));
-
-  return el('div', { class: 'scroll-x' },
-    el('table', {}, el('thead', {}, head), el('tbody', {}, ...body)));
-}
-
-function weightTable(
-  rows: { ticker: string; name?: string; weight_normalised: number }[],
-  weightHeading: string,
-): HTMLElement {
-  return el('div', { class: 'scroll-x' },
-    el('table', {},
-      el('thead', {}, el('tr', {},
-        el('th', {}, 'Company'),
-        el('th', {}, 'Ticker'),
-        el('th', { class: 'num' }, weightHeading))),
-      el('tbody', {}, ...rows.slice(0, MAX_ROWS).map((r) =>
-        el('tr', {},
-          el('td', {}, r.name ?? '—'),
-          el('td', { class: 'ticker' }, r.ticker),
-          el('td', { class: 'num' }, pct(r.weight_normalised)))))));
+function truncatedNote(shown: number, total: number): HTMLElement | null {
+  return total > shown ? el('p', { class: 'faint' }, `Showing ${shown} of ${total}.`) : null;
 }
 
 export function reportView(state: AppState, h: ReportHandlers): HTMLElement {
-  const root = el('div', { class: 'wide' });
-  const report = state.report as FundReport;
-  const c = report.comparison;
-  const t = c.totals;
+  const report = state.report as ConsensusReport;
+  const result = state.result as ConsensusResult;
+  const root = el('section');
+  const t = report.totals;
 
-  append(root, [
-    el('h1', {}, `${report.fund.label ?? 'This fund'} against the ${report.benchmark.name}`),
-    el('p', { class: 'quiet' },
-      `Your holdings file is dated ${report.fund.as_of}. The ${report.benchmark.name} list is ` +
-      `dated ${report.benchmark.as_of}.`),
-  ]);
-
-  // Blockers before anything else — a figure the page could not work out must
-  // not be discovered halfway down (INV-2).
-  for (const b of report.blockers) {
-    append(root, [
-      el('div', { class: 'blocker' },
-        el('p', {}, b.message),
-        el('p', { class: 'remedy' }, b.remedy)),
-    ]);
+  // Blockers first, before any figure (INV-2).
+  for (const b of state.blockers) {
+    const blocker = el('div', { class: 'blocker' });
+    append(blocker, [el('p', {}, b.message), el('p', {}, b.remedy)]);
+    root.appendChild(blocker);
   }
 
-  append(root, [
-    section('overview', [
-      el('p', {},
-        `This fund holds ${t.fund_names} ${t.fund_names === 1 ? 'company' : 'companies'}. ` +
-        `The ${report.benchmark.name} lists ${t.benchmark_names}. ${t.shared_names} appear on both.`),
-    ], false),
+  root.appendChild(el('h1', {}, 'What is in these funds'));
+
+  // ---- overview ---------------------------------------------------------
+  const overview = el('div');
+  append(overview, [
+    el(
+      'p',
+      {},
+      `${t.fund_count} funds: ${report.funds.map((f) => f.label).join(', ')}. Between them they hold ${t.union_tickers} companies, and ${t.held_by_all} of those are held by all ${t.fund_count}.`,
+    ),
+  ]);
+  root.appendChild(section('overview', overview));
+
+  // ---- membership, first ------------------------------------------------
+  const membershipRows = report.membership.slice(0, MAX_ROWS);
+  const membership = el('div');
+  if (membershipRows.length > 0) {
+    membership.appendChild(
+      table(
+        ['Company', 'Held by', 'Not held by', 'Average share where held'],
+        membershipRows.map((m) => [
+          m.name ? `${m.ticker} — ${m.name}` : m.ticker,
+          m.held_by.join(', '),
+          m.missing_from.join(', '),
+          pct(m.mean_weight_among_holders),
+        ]),
+      ),
+    );
+    const note = truncatedNote(membershipRows.length, report.membership.length);
+    if (note) membership.appendChild(note);
+  }
+  root.appendChild(section('membership', membership, report.membership.length === 0));
+
+  // ---- the largest departures -------------------------------------------
+  const deviations = largestDeviations(result, MAX_ROWS);
+  const deviationBody = el('div');
+  if (deviations.length > 0) {
+    const head = ['Company', 'Fund', 'This fund', 'The others', 'Difference', 'Basis points', ''];
+    // The three coloured cells each carry the direction in their text as well:
+    // two signed numbers and a word. Colour is never the only channel (SF-21).
+    const rows: Cell[][] = deviations.map((d) => {
+      const gap = d.weight - d.mean_weight;
+      return [
+        plain(d.name ? `${d.ticker} — ${d.name}` : d.ticker),
+        plain(d.fund_id),
+        plain(pct(d.weight)),
+        plain(pct(d.mean_weight)),
+        directional(points(gap), gap),
+        directional(bp(d.peer_delta_bp), d.peer_delta_bp),
+        directional(shortVerdict(d.verdict), d.verdict === 'above' ? 1 : d.verdict === 'below' ? -1 : 0),
+      ];
+    });
+    deviationBody.appendChild(directionTable(head, rows));
+    deviationBody.appendChild(
+      el(
+        'p',
+        { class: 'faint' },
+        'The basis-point column compares each fund with the average of the others, leaving that fund out of it.',
+      ),
+    );
+  }
+  root.appendChild(section('deviations', deviationBody, deviations.length === 0));
+
+  // ---- per fund ---------------------------------------------------------
+  const summaryBody = el('div');
+  summaryBody.appendChild(
+    table(
+      ['Fund', 'Companies', 'More than the others', 'Less', 'About the same', 'Does not hold'],
+      report.funds.map((f) => {
+        let above = 0;
+        let below = 0;
+        let inLine = 0;
+        let absent = 0;
+        for (const c of report.consensus) {
+          const row = c.rows.find((r) => r.fund_id === f.id);
+          if (!row) continue;
+          if (row.verdict === 'above') above++;
+          else if (row.verdict === 'below') below++;
+          else if (row.verdict === 'in_line') inLine++;
+          else absent++;
+        }
+        return [f.label, String(f.positions), String(above), String(below), String(inLine), String(absent)];
+      }),
+    ),
+  );
+  root.appendChild(section('fund_summary', summaryBody));
+
+  // ---- the watchlist ----------------------------------------------------
+  if (report.focus_tickers.length > 0) {
+    const focused = report.consensus.filter((c) => report.focus_tickers.includes(c.ticker));
+    const focusBody = el('div');
+    if (focused.length > 0) {
+      focusBody.appendChild(
+        table(
+          ['Company', ...report.funds.map((f) => f.id), 'Average'],
+          focused.map((c) => [
+            c.name ? `${c.ticker} — ${c.name}` : c.ticker,
+            ...report.funds.map((f) => {
+              const row = c.rows.find((r) => r.fund_id === f.id);
+              return row && row.weight !== null ? pct(row.weight) : '—';
+            }),
+            pct(c.mean_weight),
+          ]),
+        ),
+      );
+    }
+    root.appendChild(section('focus', focusBody, focused.length === 0));
+  }
+
+  // ---- the whole matrix -------------------------------------------------
+  const matrixRows = report.consensus.slice(0, MAX_ROWS);
+  const matrixBody = el('div');
+  matrixBody.appendChild(
+    table(
+      ['Company', ...report.funds.map((f) => f.id), 'Average'],
+      matrixRows.map((c) => [
+        c.name ? `${c.ticker} — ${c.name}` : c.ticker,
+        ...report.funds.map((f) => {
+          const row = c.rows.find((r) => r.fund_id === f.id);
+          return row && row.weight !== null ? pct(row.weight) : '—';
+        }),
+        pct(c.mean_weight),
+      ]),
+    ),
+  );
+  const matrixNote = truncatedNote(matrixRows.length, report.consensus.length);
+  if (matrixNote) matrixBody.appendChild(matrixNote);
+  root.appendChild(section('matrix', matrixBody, report.consensus.length === 0));
+
+  // ---- what was set aside -----------------------------------------------
+  const excludedRows = report.excluded.slice(0, MAX_ROWS);
+  const excludedBody = el('div');
+  if (excludedRows.length > 0) {
+    excludedBody.appendChild(
+      table(
+        ['Row', 'Why it was set aside', 'What the file said'],
+        excludedRows.map((e) => [
+          e.name ? `${e.identifier} — ${e.name}` : e.identifier,
+          readableReason(e.reason),
+          e.weight_raw === null ? 'nothing readable' : pct(e.weight_raw),
+        ]),
+      ),
+    );
+    const note = truncatedNote(excludedRows.length, report.excluded.length);
+    if (note) excludedBody.appendChild(note);
+  }
+  root.appendChild(section('excluded', excludedBody, report.excluded.length === 0));
+
+  // ---- how each file was read -------------------------------------------
+  const diagnosticsBody = el('div');
+  diagnosticsBody.appendChild(
+    table(
+      ['Fund', 'Read as', 'Weights from', 'Published to', 'File dated', 'Rows set aside'],
+      report.funds.map((f) => [
+        f.label,
+        f.mapping_name,
+        f.basis === 'market_value' ? 'what each holding is worth' : 'the published percentages',
+        f.disclosed_decimals === null ? 'not stated' : `${f.disclosed_decimals} decimal places`,
+        f.as_of ?? 'the file does not say',
+        String(f.rows_excluded),
+      ]),
+    ),
+  );
+  diagnosticsBody.appendChild(
+    el(
+      'p',
+      { class: 'faint' },
+      t.tolerance_source === 'computed'
+        ? `A difference of ${t.tolerance_bp} basis points or less counts as no difference, taken from the least precise fund here.`
+        : `A difference of ${t.tolerance_bp} basis points or less counts as no difference, as set for this run.`,
+    ),
+  );
+  root.appendChild(section('diagnostics', diagnosticsBody));
+
+  // ---- warnings ---------------------------------------------------------
+  if (report.warnings.length > 0) {
+    const warnings = el('section');
+    warnings.appendChild(el('h2', {}, 'Worth knowing'));
+    const list = el('ul');
+    for (const w of report.warnings) list.appendChild(el('li', {}, w.message));
+    warnings.appendChild(list);
+    root.appendChild(warnings);
+  }
+
+  // ---- the assumptions --------------------------------------------------
+  if (state.assumptions.length > 0) {
+    const assumptions = el('section');
+    assumptions.appendChild(el('h2', {}, 'What these figures rest on'));
+    const list = el('ul');
+    for (const a of state.assumptions) list.appendChild(el('li', {}, a.text));
+    assumptions.appendChild(list);
+    root.appendChild(assumptions);
+  }
+
+  // ---- keeping it -------------------------------------------------------
+  const keep = el('section');
+  append(keep, [
+    el('h2', {}, 'Keeping this'),
+    el(
+      'p',
+      {},
+      'Save the report and you can open it here again next quarter, alongside fresh files for the same funds, and see what each of them has bought, sold and shifted in between. It saves as a folder of spreadsheets plus the report itself, so it is readable without this page — and the report is what this page reads back.',
+    ),
   ]);
 
-  // Q1
-  append(root, [
-    section('fund_only', [
-      el('p', {},
-        `${c.fund_only.length} ${c.fund_only.length === 1 ? 'company' : 'companies'}, ` +
-        `together ${pct(fundOnlyWeight(c))} of the fund.`),
-      weightTable(c.fund_only, 'Share of the fund'),
-      moreRow(c.fund_only.length, MAX_ROWS),
-    ].filter(Boolean) as HTMLElement[], c.fund_only.length === 0),
-  ]);
-
-  // Q2
-  append(root, [
-    section('benchmark_only', [
-      el('p', {},
-        `${c.benchmark_only.length} ${c.benchmark_only.length === 1 ? 'company' : 'companies'}, ` +
-        `together ${pct(benchmarkOnlyWeight(c))} of the index.`),
-      weightTable(c.benchmark_only, 'Share of the index'),
-      moreRow(c.benchmark_only.length, MAX_ROWS),
-    ].filter(Boolean) as HTMLElement[], c.benchmark_only.length === 0),
-  ]);
-
-  // Q3 — the share of each side matters more than the count, so it is given.
-  append(root, [
-    section('shared', [
-      el('p', {},
-        `${t.shared_names} ${t.shared_names === 1 ? 'company' : 'companies'} on both lists. ` +
-        `Together they are ${pct(sharedWeightInFund(c))} of this fund, and ` +
-        `${pct(sharedWeightInBenchmark(c))} of the ${report.benchmark.name}.`),
-    ], t.shared_names === 0),
-  ]);
-
-  // Q4
-  append(root, [
-    section('weight_differences', [
-      differenceTable(c.shared),
-      moreRow(c.shared.length, MAX_ROWS),
-      el('p', { class: 'faint' },
-        'The Difference column is in percentage points — the plain gap between the two ' +
-        'percentages beside it. A plus means the fund holds more of that company than the index ' +
-        'does.'),
-    ].filter(Boolean) as HTMLElement[], c.shared.length === 0),
-  ]);
-
-  // The excluded ledger (INV-3).
-  append(root, [
-    section('excluded', [
-      el('div', { class: 'scroll-x' },
-        el('table', {},
-          el('thead', {}, el('tr', {},
-            el('th', {}, 'What it is'),
-            el('th', {}, 'Kind'),
-            el('th', { class: 'num' }, 'Share of the fund'))),
-          el('tbody', {}, ...[...report.excluded]
-            .sort((a, b) => Math.abs(b.weight_raw ?? 0) - Math.abs(a.weight_raw ?? 0))
-            .slice(0, MAX_ROWS)
-            .map((e) => el('tr', {},
-              el('td', {}, e.name ?? e.identifier),
-              el('td', {}, readableExclusion(e.reason)),
-              el('td', { class: 'num' }, e.weight_raw === null ? '—' : pct(e.weight_raw))))))),
-      moreRow(report.excluded.length, MAX_ROWS),
-    ].filter(Boolean) as HTMLElement[], report.excluded.length === 0),
-  ]);
-
-  // --- the assumptions, in full ---------------------------------------------
-  append(root, [
-    el('h2', {}, 'What you have to know to read this'),
-    ...state.assumptions.map((a) => el('p', { class: 'assumption' }, a.text)),
-  ]);
-
-  // --- saving and coming back -----------------------------------------------
-  append(root, [
-    el('h2', {}, 'Keep this, and compare it next time'),
-    el('p', {},
-      'Download this report and keep the file somewhere you can find it again — the same folder ' +
-      'as the holdings file is a good habit. Next quarter, run the new holdings file through this ' +
-      'page and bring the saved one back here. It will show you exactly what the fund has bought, ' +
-      'sold, and shifted in between.'),
-    el('p', { class: 'quiet' },
-      'The file is saved to your own computer. Nothing is stored here, and there is no account, ' +
-      'so the copy you keep is the only copy there is.'),
-  ]);
-
-  const prevInput = el('input', { type: 'file' });
-  prevInput.setAttribute('accept', '.json,application/json');
-  prevInput.style.display = 'none';
-  prevInput.addEventListener('change', () => {
-    const f = prevInput.files?.[0];
-    if (!f) return;
+  const previousPicker = filePicker('.json,application/json', (file) => {
     const reader = new FileReader();
-    reader.onload = () => h.onLoadPrevious(String(reader.result ?? ''));
-    reader.readAsText(f);
+    reader.addEventListener('load', () => h.onLoadPrevious(String(reader.result)));
+    reader.readAsText(file);
   });
 
-  append(root, [
-    el('p', {},
-      el('button', { class: 'primary', onclick: h.onDownload }, 'Download this report'),
-      ' ',
-      el('button', { onclick: () => prevInput.click() }, 'Open a report I saved before'),
-      ' ',
-      el('button', {
-        onclick: () => copyText(renderReport(report, state.assumptions)),
-      }, 'Copy as text'),
+  const actions = el('div', { class: 'actions' });
+  append(actions, [
+    el('button', { class: 'primary', onclick: () => h.onDownload() }, 'Save this report'),
+    previousPicker,
+    el('button', { onclick: () => previousPicker.click() }, 'Open a report saved earlier'),
+    el(
+      'button',
+      {
+        onclick: () => {
+          void copyText(renderReport(report, result, state.assumptions));
+        },
+      },
+      'Copy as text',
     ),
-    prevInput,
+    ...(state.changes ? [el('button', { onclick: () => h.onChanges() }, 'What has changed')] : []),
+    el('button', { onclick: () => h.onBack() }, 'Start again'),
   ]);
-
-  if (state.changes) {
-    append(root, [
-      el('p', {}, el('button', { class: 'primary', onclick: h.onChanges }, 'See what has changed')),
-    ]);
-  }
-
-  append(root, [
-    el('hr', {}),
-    el('p', {},
-      el('button', { onclick: h.onBack }, 'Start again with a different file')),
-  ]);
+  keep.appendChild(actions);
+  root.appendChild(keep);
 
   return root;
 }
 
-/** Offer the report document as a download. Blob URL; there is no server. */
-export function downloadReport(report: FundReport, filename: string): void {
-  download(filename, JSON.stringify(report, null, 2));
+/** Save the bundle. A blob built here; nothing leaves the machine. */
+export function downloadReport(report: ConsensusReport, filename: string): void {
+  const bytes = bundleZip(report);
+  const blob = new Blob([bytes as unknown as BlobPart], { type: 'application/zip' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }

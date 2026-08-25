@@ -80,8 +80,25 @@
   --below: #d98b7e;
 
   --measure: 68ch;
-  --body-size: 2.25rem;
+
+  /* The type scale.
+   *
+   * Every size below is derived from --body-size rather than written out, so
+   * resizing the page is one edit instead of thirty. It was thirty: v1 set the
+   * body from a token and then wrote every other size as a literal, which is
+   * how a stylesheet ends up with a nominal scale nothing follows.
+   *
+   * v2 sets body text 25% smaller than v1 did. The wordmark is deliberately
+   * NOT in this scale — it keeps its own clamp below, because the masthead is
+   * the one thing on the page that should not shrink with the text. */
+  --body-size: 1.6875rem;
   --body-leading: 1.6;
+
+  --size-lede: calc(var(--body-size) * 1.111);
+  --size-h3: var(--body-size);
+  --size-h4: calc(var(--body-size) * 0.944);
+  --size-small: calc(var(--body-size) * 0.889);
+  --size-table: calc(var(--body-size) * 0.833);
 
   --sans: 'Newsreader', Georgia, 'Times New Roman', serif;
   --display: 'Arvo', Georgia, 'Times New Roman', serif;
@@ -142,7 +159,7 @@ header.masthead {
 .wordmark .floor { color: var(--ink); }
 
 .standfirst {
-  font-size: 2.125rem;
+  font-size: var(--size-h4);
   color: var(--ink-quiet);
   margin: 0.4rem 0 0;
   max-width: var(--measure);
@@ -157,20 +174,20 @@ h1, h2, h3 {
   color: var(--ink);
 }
 
-h1 { font-size: clamp(3rem, 8vw, 4rem); margin: 2.5rem 0 0.75rem; }
+h1 { font-size: clamp(2.25rem, 6vw, 3rem); margin: 2.5rem 0 0.75rem; }
 h2 {
-  font-size: clamp(2.5rem, 6vw, 3rem);
+  font-size: clamp(1.875rem, 4.5vw, 2.25rem);
   margin: 2.75rem 0 0.75rem;
   padding-top: 1rem;
   border-top: 1px solid var(--rule-soft);
 }
-h3 { font-size: 2.25rem; margin: 1.75rem 0 0.5rem; }
+h3 { font-size: var(--size-h3); margin: 1.75rem 0 0.5rem; }
 
 p { margin: 0 0 1rem; max-width: var(--measure); }
 
-.lede { font-size: 2.5rem; color: var(--ink); }
+.lede { font-size: var(--size-lede); color: var(--ink); }
 .quiet { color: var(--ink-quiet); }
-.faint { color: var(--ink-faint); font-size: 2rem; }
+.faint { color: var(--ink-faint); font-size: var(--size-small); }
 
 /* The caveat that travels with a figure (INV-1). Not small print — it is set
  * at the same size as the body, because burying it would defeat the point. */
@@ -198,7 +215,7 @@ a:hover { text-decoration-thickness: 2px; }
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 2rem;
+  font-size: var(--size-small);
 }
 
 th, td {
@@ -209,7 +226,7 @@ th, td {
 
 thead th {
   font-family: var(--display);
-  font-size: 1.875rem;
+  font-size: var(--size-table);
   font-weight: 700;
   color: var(--ink-quiet);
   background: var(--ground-sunken);
@@ -219,7 +236,7 @@ thead th {
 }
 
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-td.ticker { font-family: var(--mono); font-size: 1.875rem; letter-spacing: 0.01em; }
+td.ticker { font-family: var(--mono); font-size: var(--size-table); letter-spacing: 0.01em; }
 
 tbody tr:hover { background: var(--ground-raised); }
 
@@ -246,7 +263,7 @@ td.below { color: var(--below); }
 }
 .card:hover { border-color: var(--accent); }
 .card h3 { margin: 0 0 0.35rem; }
-.card p { margin: 0; color: var(--ink-quiet); font-size: 2rem; }
+.card p { margin: 0; color: var(--ink-quiet); font-size: var(--size-small); }
 
 .cards { display: grid; gap: 1rem; grid-template-columns: 1fr; margin: 1.5rem 0; }
 @media (min-width: 46rem) {
@@ -255,7 +272,7 @@ td.below { color: var(--below); }
 
 button {
   font-family: var(--sans);
-  font-size: 2rem;
+  font-size: var(--size-small);
   color: var(--ink);
   background: var(--ground-raised);
   border: 1px solid var(--rule);
@@ -271,18 +288,41 @@ button.primary {
   font-weight: 600;
 }
 
-select, input[type='text'], input[type='date'] {
+/* The fields, in the house accent.
+ *
+ * The accent carries links, rules and focus, and never data — that rule is
+ * unchanged, and colour still encodes direction only and never size. What is
+ * new is that it also marks the places the reader is meant to act: the file
+ * pickers, the fund names, the weight-basis choice, the watchlist. v2 asks for
+ * several files rather than one, so there are more of these and they are
+ * scattered down a long page; a field that looks like a rule is a field that
+ * gets walked past.
+ *
+ * The fill stays --ground-sunken, so text contrast is exactly what it was. Only
+ * the border moves, and focus stays distinguishable from rest by outline width
+ * rather than by colour — the two must not be told apart by hue alone. */
+select, input[type='text'], input[type='date'], input[type='file'] {
   font-family: var(--sans);
-  font-size: 2rem;
+  font-size: var(--size-small);
   color: var(--ink);
   background: var(--ground-sunken);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--accent);
   border-radius: 3px;
   padding: 0.5rem 0.65rem;
   max-width: 100%;
 }
 
-label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-size: 2rem; }
+select:hover, input[type='text']:hover, input[type='date']:hover {
+  border-color: var(--accent-solid);
+}
+
+/* The buttons that open a file chooser are fields in everything but markup, so
+ * they carry the same mark. */
+button.card.primary, button.card {
+  border-color: var(--accent);
+}
+
+label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-size: var(--size-small); }
 
 /* Focus must be visible and must not rely on colour alone. */
 :focus-visible {
@@ -302,7 +342,7 @@ label { display: block; margin: 1rem 0 0.35rem; color: var(--ink-quiet); font-si
 .blocker p { margin: 0; }
 .blocker .remedy { margin-top: 0.5rem; color: var(--ink-quiet); }
 
-.ledger { color: var(--ink-quiet); font-size: 2rem; }
+.ledger { color: var(--ink-quiet); font-size: var(--size-small); }
 
 .toast {
   position: fixed;
@@ -323,7 +363,7 @@ footer {
   padding-top: 1.5rem;
   border-top: 3px double var(--rule);
   color: var(--ink-faint);
-  font-size: 2rem;
+  font-size: var(--size-small);
 }
 
 @media print {
