@@ -392,7 +392,10 @@ nothing in hand needs it, and guessing at it now would be untested code.
 
 ---
 
-## Open
+## Open, as of v1
+
+Kept as written, because the register is amended by appending. The live entries are carried into
+the v2 table at the foot of this file, with what became of each.
 
 | # | Question | Blocking |
 |---|---|---|
@@ -401,3 +404,237 @@ nothing in hand needs it, and guessing at it now would be untested code.
 | SF-O-03 | Which 1–4 further benchmarks are wanted, and is their constituent data obtainable in the same form? | Post-v1 |
 | SF-O-04 | Is `second-floor` free on GitHub, and does the family want one org for both floors? | Repo creation |
 | SF-O-05 | Does the report JSON need the fund's own name in it by default, given FF D-02's caution about labelling a real product? | Phase 3 |
+
+---
+
+## Fourth pass — v2
+
+Settled 25 August 2026, on building the consensus engine. This pass reverses more of the register
+than the three before it put together, so each entry names the decision it overturns and says what
+the new evidence was. Nothing above this line is edited; that is the rule, and it is the reason the
+reversals are legible at all.
+
+The shape of the change in one sentence: **there is no privileged fund any more.** v1 compared one
+holdings file against an index snapshot the maintainer transcribed by hand. v2 takes N funds the
+reader supplies and builds the reference out of the set itself — for each company, the average
+weight across the funds holding it, with every fund measured against that.
+
+### SF-26 · The benchmark is retired, not deprecated — SF-05 and SF-07 are overturned
+SF-05 reversed First Floor's D-10 to bundle an index snapshot, on the grounds that the audience
+cannot produce a composition file and an app requiring one answers nothing for them. That reasoning
+was right about the audience and wrong about the remedy.
+
+Two costs made it wrong. The snapshot goes stale the day it is taken and only a maintainer's
+calendar refreshes it, which SF-06 could only disclose rather than fix. And a hand transcription of
+a published list is a claim this repository makes about the world, maintained by one person, in a
+project whose entire premise is that it asserts nothing it cannot show you.
+
+The consensus model removes both at once. A well-known index fund is *a fund*, downloaded from its
+issuer exactly like any other, and the reader supplies it. First Floor's D-10 instinct — do not ship
+data you cannot stand behind — is restored, and the audience is still served, because getting SPY's
+holdings file is the same act as getting their own fund's.
+
+What goes with it: `benchmark_constants/`, `benchmarks.ts`, the generated module,
+`build-benchmarks.mjs`, `benchmark.schema.json`, the two npm scripts, the CI step, and SF-06's
+staleness argument, which no longer has a subject. SF-07 stands for *formats* and is dead for
+*benchmarks* — there are none.
+
+*Reverses if:* never for the transcription. A freely redistributable dated composition feed would
+be a fund-shaped input like any other, and would arrive through the same door.
+
+### SF-27 · Zero runtime dependencies hold — SF-16 reaffirmed against the specification
+`docs/parsing-heuristics.md` names Papaparse and SheetJS. They are read here as descriptions of
+required *behaviour*, not as required libraries: delimiter auto-detection, no header assumption,
+raw string grids, all sheets readable.
+
+The existing parsers already do it. `adapters/csv.ts` handles RFC 4180 with the concessions real
+files need, and `adapters/xlsx.ts` turns a workbook into CSV with `DecompressionStream` and no
+dependency at all. What was missing was a delimiter sniff and a padded-grid reader, and those are
+`grid.ts` — sixty lines built on top of the vendored reader without editing it.
+
+The bundle is a page whose whole claim is that it does nothing behind your back. Adding a megabyte
+of someone else's parser to it would cost more than it saves.
+
+*Reverses if:* a format arrives that the hand-written readers genuinely cannot express. `.xls`, the
+old binary one, is the plausible candidate.
+
+### SF-28 · Weight is derived from market value where a file gives one — SF-11 is overturned
+SF-11 said weight is read and never derived, because every file examined published one outright and
+deriving a number the file already states is a chance to be wrong about something handed over
+correctly. That holds when the question is "what does this fund hold". It does not hold when the
+question is "how does this fund differ from those three".
+
+Issuers publish percentages rounded to about two decimal places, which cannot express a difference
+finer than half a basis point. Many of the differences between funds following the same list of
+companies are smaller than that. A market-value column carries full precision, so `weight_basis`
+defaults to `auto` and prefers it, falling back to the published percentage.
+
+The reversal is bounded by disclosure. Which basis each fund was read on is recorded, shown on the
+page, and written into the report; and **mixing bases across a set is a warning, not an error** —
+a fund measured to two places and a fund measured at full precision are not on the same ruler, and
+the reader should see that said rather than be refused a report over it.
+
+*Reverses if:* an issuer is found whose market-value column disagrees with its own percentages by
+more than rounding, at which point the published figure is the one it stands behind.
+
+### SF-29 · The join key gains a squashed fallback — SF-08 qualified, not repealed
+SF-08 said the canonical ticker is the join key and the only one. v2 keeps that and adds one
+fallback, because it now joins files from three or four publishers rather than one file against one
+index, and issuers disagree about share classes in a way substitution alone cannot reconcile:
+`BRK.B`, `BRK-B`, `BRK/B` and `BRKB` are one security spelled four ways.
+
+Normalisation settles the first three. The fourth needs the dot removed, and removing the dot from
+everything would merge securities that genuinely differ by one.
+
+The rule that settles it is the one the specification only gestures at, and it had to be worked out
+against the oracle: with no index to appeal to, **both spellings can appear in the union**, so a
+squash test alone cannot tell one security written twice from two securities. The distinguishing
+evidence is per fund — *if any single fund lists both forms, they are different securities to that
+issuer*, and nothing is merged. If no fund lists both, they are notations of one holding and are
+brought together. Every rewrite is recorded on the report; an ambiguous one is flagged and left
+alone, because a silent incorrect merge is far worse than a membership exception the reader can see
+and check.
+
+`normaliseTicker` is also stricter than v1's `canonicalTicker` — spaces become dots and anything
+outside `A-Z0-9.` is dropped — which is why a foreign listing like `100 HK` now becomes `100HK`, is
+refused as a key on its leading digit, and is disclosed rather than compared. v1 carried it into the
+comparison as a name every other fund was missing. Disclosure is the better of the two answers.
+
+*Reverses if:* an issuer writes the same file with and without separators unpredictably, at which
+point the spelling belongs in the recogniser's evidence as a question rather than in the alignment
+as an answer.
+
+### SF-30 · The mean is taken over the funds that hold a company, never over all of them
+If a fund does not hold a name, counting that as a zero weight drags the mean down and makes every
+*other* fund look as though it held too much — one real membership gap becomes N−1 phantom
+anomalies. So the average is over the holders, and what is missing is reported separately.
+
+This is why membership is a section rather than a column, and why it leads the report. It is also
+the single method choice most likely to be lost in a mechanical port, because the wrong version is
+simpler and produces plausible numbers.
+
+*Reverses if:* never. `mean_over: 'all'` exists in the oracle and is deliberately not ported.
+
+### SF-31 · The peer delta is reported alongside the mean delta, and ranks the deviations
+A fund's deviation from a mean that includes itself is mechanically damped when funds are few: with
+three funds, one that truly sits 3 basis points from its peers shows 2 against the all-fund mean,
+because its own value pulls the mean toward it.
+
+So both are computed. `delta_bp` is against the mean including the fund; `peer_delta_bp` leaves it
+out. The relation is exact — `peer = delta × n / (n − 1)` over the holders — which makes it a test
+rather than a claim. The peer delta is what "largest deviations" sorts on, because it answers the
+question that view exists for.
+
+The verdict is taken on `delta_bp`, since that is the figure the tolerance band is calibrated for.
+
+### SF-32 · The tolerance band is the coarsest resolution in the set
+A fund publishing two decimal places cannot express a difference finer than half a basis point, so
+calling a smaller one a departure from the group is reading the rounding. The band is set by the
+*least* precise fund present — a comparison is only as fine as its bluntest instrument — with a
+floor of 0.05 basis points for sets read entirely from market value, and an explicit override that
+records itself as explicit.
+
+This replaces SF-06's argument in its new setting. v1 declined a staleness gate because it would
+fire constantly on healthy input; this gate is computed from the data in front of it rather than
+from a maintainer's calendar, so it means something every time it fires.
+
+### SF-33 · The banned-word list holds, and now actually runs — SF-04 reaffirmed
+v2's own vocabulary is `OVER`, `UNDER` and `TRUE`, and the source documents describe a fund as
+"quietly overweight" and as running a "concentrated sleeve". Every one of those words is banned. The
+verdicts render as *more than the others*, *less than the others* and *about the same*, which say
+the direction and name what it was measured against — both of which the specialist terms leave out.
+
+Basis points had to be introduced, because the differences this app now looks for are often too
+small to see in two decimal places. The unit is explained where it is first used, mechanism before
+term, and there is a test that the explanation precedes the reliance.
+
+Writing this exposed a hole that had been open since v1. The vendored `lint.ts` matches First
+Floor's eight words; Second Floor's seventeen additions live in `banned.ts` because the vendored
+file is not edited in place (SF-17). **Nothing joined the two.** `lintDeep` over the deck checked
+half the list and ignored exactly the half v2 invites hardest, so `overweight` could have shipped
+with the lint green. `lintDeck.ts` closes it — same machinery, whole list, still no edit to the
+vendored file — and a test asserts the vendored lint alone is insufficient so the gap cannot
+quietly reopen.
+
+*Reverses if:* never. It is the reason the app is worth trusting.
+
+### SF-34 · The issuer mappings survive as a refinement layer over generic detection
+`docs/parsing-heuristics.md` describes a wholly generic reader: alias vocabularies, header scoring,
+shape assumed from nothing. That is the right primary path, because v2 must read a file from an
+issuer nobody has written a mapping for.
+
+It is not sufficient on its own, and the oracle proved it. The generic classifier reads a ticker and
+a name; it has no idea what an `Asset Class` column is. Run against a fixture holding two FLEX
+option contracts, it counted `IVV US FLEX` — a June 2026 put — as a holding, which inflated the base
+every real position is divided by and moved another company's delta by two basis points. The eleven
+shipped mappings also carry SF-24's exchange codes, without which a value fund overlaps a large-cap
+peer on five names instead of four hundred and six.
+
+So detection runs first and always, emitting a `HoldingsMapping` — the same shape a hand-written one
+has, which is the hinge that let `readHoldings` and everything it knows about exclusion ledgers and
+INV-3 be kept rather than rewritten. When the recogniser identifies the issuer, that mapping is
+merged over the detected one and supplies what detection cannot infer.
+
+This is where the divergence from the oracle is recorded deliberately: the port is right and the
+oracle is wrong, the two option contracts are disclosed with a reason, and
+`vectors/consensus_oracle.json` freezes both answers so the disagreement is asserted rather than
+discovered later as a defect.
+
+*Reverses if:* the mapping set becomes a maintenance burden out of proportion to what it catches.
+Measured against two option contracts and four hundred names, it is not close.
+
+### SF-35 · Questions 5–7 survive, retargeted to consensus reports — SF-01 amended
+SF-01 froze seven questions for v1. Four of them were about a fund and an index and are gone with
+it. The three across-time ones are orthogonal to the whole change — what a fund has bought, sold and
+shifted since a report you saved does not depend on what it was being compared against — so they are
+kept and answered per fund.
+
+A differing set of funds is refused with a remedy. Comparing three funds against a saved run of a
+different three measures each fund against a different group and calls the difference drift.
+
+`SCHEMA_VERSION` goes to 0.2.0, and under SF-14 that is what makes a v1 report refuse to load rather
+than be read as a consensus report and turned into nonsense.
+
+### SF-36 · The bundle is a hand-written store-only zip
+The oracle wrote a dated folder of CSVs, a JSON manifest and a text readme. A static page has no
+filesystem, so the equivalent is one zip holding the same files under the same names.
+
+Written by hand and stored rather than deflated: a local header, the bytes, a central directory,
+about eighty lines. The alternative is a runtime dependency, which SF-27 has just declined for
+larger reasons. Timestamps are fixed rather than taken from the clock, so building the same report
+twice produces the same bytes.
+
+### SF-37 · Issuer links ship in the tutorial, under a date — SF-22 qualified
+SF-22 says fetching instructions describe the route rather than linking it, because issuer URLs rot
+and a table of dead links is both a recurring chore and a worse first impression than none. That
+holds, and every instruction outside the tutorial still follows it.
+
+The tutorial is the exception, and the reason is that its job changed. v1 offered a dropdown, so a
+reader who could not find a holdings file still got an answer. v2 has no dropdown: if they cannot
+get a file, they get nothing. A first-time reader with nothing to click is precisely the person this
+model loses.
+
+So four issuer product pages are printed, beneath a stated date on which they were checked by hand,
+and beside the search that outlasts every redesign. A link that is honestly dated fails honestly.
+
+This also forced INV-6 to be stated properly. The old gate grepped the built bundle for `https://`
+and passed because the page contained no URLs — but it would equally have passed a bundle that
+quietly called `fetch` on a same-origin path. It is now two checks: the page can make no request of
+any kind, and any origin it names is on a list someone added on purpose. Both are asserted in
+`build.mjs` and in CI, and both were verified by making them fail.
+
+*Reverses if:* the links need re-checking more than about once a year, at which point the chore has
+outgrown the benefit and the tutorial goes back to describing the route alone.
+
+---
+
+## Open, as of v2
+
+| # | Question | Blocking |
+|---|---|---|
+| ~~SF-O-03~~ | ~~Which further benchmarks are wanted?~~ **Closed by SF-26** — there are no benchmarks. A further reference point is a fund the reader downloads. | — |
+| SF-O-04 | Is `second-floor` free on GitHub, and does the family want one org for both floors? | Repo creation |
+| ~~SF-O-05~~ | ~~Does the report need the fund's own name in it by default?~~ **Closed** — every fund carries a `label`, defaulted from the file name and editable, because with several funds in one report they have to be told apart. It is never an input to a computation (FF D-02). | — |
+| SF-O-06 | Should a set of funds be comparable when their as-of dates differ by more than a few days, or refused? Today it warns and runs, and the implied-price check gives a second opinion. | Post-v2 |
+| SF-O-07 | Is a curated links-only quick-add list (ticker → issuer download page) worth the maintenance the tutorial's four links already cost? | Post-v2 |
+| SF-O-08 | Should the report offer the raw file as the issuer published it, alongside the bundle, for a reader who wants to check the arithmetic by hand? | Post-v2 |
