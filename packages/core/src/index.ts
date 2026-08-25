@@ -143,6 +143,19 @@ export {
   type BuildReportInput,
 } from './consensusReport.ts';
 
+// The downloadable bundle: the oracle's dated folder of CSVs, as one zip.
+export {
+  bundleFilename,
+  bundleFiles,
+  bundleZip,
+  crc32,
+  readMeFirst,
+  stamp,
+  toCsv,
+  zip,
+  type BundleEntry,
+} from './bundle.ts';
+
 // The same funds, a quarter apart.
 export {
   compareReports,

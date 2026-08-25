@@ -1,45 +1,130 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://second-floor.dev/schemas/0.1/holdings_mapping.schema.json",
+  "$id": "https://second-floor.dev/schemas/0.2/holdings_mapping.schema.json",
   "title": "Holdings mapping",
-  "description": "Which column in a holdings file is which. This is data, not code: supporting another issuer is a JSON file in examples/, and a drifted export is an edit to that file, never a branch (SF-07, FF D-17). Deliberately much smaller than First Floor's ColumnMapping — Second Floor reads a ticker and a weight, so there are no option fields, no expiry conventions and no multiplier.",
+  "description": "A saved column mapping. In v1 every mapping was hand-written, one per issuer; in v2 the primary path synthesizes one from the file's own headings, and the hand-written ones are kept as a refinement layer carrying what detection cannot infer \u2014 the vocabulary of an asset-class column, the exchange codes one issuer appends to every domestic ticker, whether the shape heuristics apply. Still data: supporting another issuer better is a JSON file, never a branch.",
   "type": "object",
-  "required": ["schema_version", "name", "columns"],
+  "required": [
+    "schema_version",
+    "name",
+    "columns"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "name": { "type": "string", "minLength": 1 },
-    "delimiter": { "type": "string", "maxLength": 1, "description": "A semicolon-separated European export is a saved setting, not a bug report." },
-    "header_row": { "type": "integer", "minimum": 0, "description": "Issuer exports carry a title, a date and blank lines above the real header. Auto-detected when omitted." },
-    "account_column": { "type": "string", "description": "Column separating one fund from another in a file that mixes them. xt_holdings.csv carries 179." },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "delimiter": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "A semicolon-separated European export is a saved setting, not a bug report."
+    },
+    "header_row": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Issuer exports carry a title, a date and blank lines above the real header. Auto-detected when omitted."
+    },
+    "account_column": {
+      "type": "string",
+      "description": "Column separating one fund from another in a file that mixes them. xt_holdings.csv carries 179."
+    },
     "match": {
       "type": "object",
       "description": "How this file announces its format (FF D-41). A signature only nominates a profile; the profile must then read the file before it is offered (FF D-39).",
-      "required": ["headers"],
+      "required": [
+        "headers"
+      ],
       "additionalProperties": false,
       "properties": {
-        "filename": { "type": "string", "description": "Regular-expression source. A named group (?<ticker>...) is read as the fund's ticker. May only ever ADD confidence — renaming a download is the likelier accident, so a renamed file is still recognised from its columns alone." },
-        "headers": { "type": "array", "items": { "type": "string" }, "description": "Matched with punctuation and spacing ignored." },
-        "preamble": { "type": "array", "items": { "type": "string" }, "description": "Strings expected above the header row." }
+        "filename": {
+          "type": "string",
+          "description": "Regular-expression source. A named group (?<ticker>...) is read as the fund's ticker. May only ever ADD confidence \u2014 renaming a download is the likelier accident, so a renamed file is still recognised from its columns alone."
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Matched with punctuation and spacing ignored."
+        },
+        "preamble": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Strings expected above the header row."
+        }
       }
     },
     "columns": {
       "type": "object",
-      "required": ["ticker", "weight"],
+      "required": [
+        "ticker",
+        "weight"
+      ],
       "additionalProperties": false,
       "properties": {
-        "ticker": { "type": "string" },
-        "name": { "type": "string", "description": "Display only." },
-        "weight": { "type": "string", "description": "Required. Weight is read, never derived from market value (SF-11) — every issuer file examined publishes one, and deriving a number the file already states is a chance to be wrong about something handed over correctly." },
-        "asset_class": { "type": "string", "description": "Used to tell shares from options from cash. Markers are checked options-first: JPMorgan's column contains EQUITY CALL OPTION." },
-        "market_value": { "type": "string" }
+        "ticker": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display only."
+        },
+        "weight": {
+          "type": "string",
+          "description": "Required. Weight is read, never derived from market value (SF-11) \u2014 every issuer file examined publishes one, and deriving a number the file already states is a chance to be wrong about something handed over correctly."
+        },
+        "asset_class": {
+          "type": "string",
+          "description": "Used to tell shares from options from cash. Markers are checked options-first: JPMorgan's column contains EQUITY CALL OPTION."
+        },
+        "market_value": {
+          "type": "string"
+        }
       }
     },
-    "weight_unit": { "enum": ["percent", "fraction"], "description": "Omit to detect from the values. Detection judges absolute values, so a short position cannot net a percent column down into fraction territory." },
-    "option_markers": { "type": "array", "items": { "type": "string" } },
-    "cash_markers": { "type": "array", "items": { "type": "string" } },
-    "equity_markers": { "type": "array", "items": { "type": "string" } },
-    "shape_heuristics": { "type": "boolean", "description": "Recognise non-equity rows from the identifier's shape, for files with no asset-class column at all. A named strategy the mapping switches on, never a per-issuer branch." },
-    "ticker_exchange_suffixes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Exchange codes to drop from the end of a ticker before §5.1 canonicalises it, given without the separating space: [\"US\", \"U\"]. A qualification of §5.1, not a repeal of it — see DECISIONS.md. Only for files that append a code to EVERY domestic ticker, which is a statement about the file's convention rather than about the securities. Dimensional writes 1,927 of DXUV's 2,037 rows as `DG US`; left alone, a US fund overlaps the S&P 500 on five names. Never use this to reach a match: `100 HK` is a Hong Kong listing and stripping `HK` would invent a US holding." }
+    "weight_unit": {
+      "enum": [
+        "percent",
+        "fraction"
+      ],
+      "description": "Omit to detect from the values. Detection judges absolute values, so a short position cannot net a percent column down into fraction territory."
+    },
+    "option_markers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cash_markers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "equity_markers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "shape_heuristics": {
+      "type": "boolean",
+      "description": "Recognise non-equity rows from the identifier's shape, for files with no asset-class column at all. A named strategy the mapping switches on, never a per-issuer branch."
+    },
+    "ticker_exchange_suffixes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Exchange codes to drop from the end of a ticker before \u00a75.1 canonicalises it, given without the separating space: [\"US\", \"U\"]. A qualification of \u00a75.1, not a repeal of it \u2014 see DECISIONS.md. Only for files that append a code to EVERY domestic ticker, which is a statement about the file's convention rather than about the securities. Dimensional writes 1,927 of DXUV's 2,037 rows as `DG US`; left alone, a US fund overlaps the S&P 500 on five names. Never use this to reach a match: `100 HK` is a Hong Kong listing and stripping `HK` would invent a US holding."
+    }
   }
 }
